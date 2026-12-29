@@ -46,13 +46,33 @@ class Entry:
         return rules.issues(self.state) if self.state else [T("unreadable: {error}", error=self.error)]
 
 
-def scan(folder: str | Path, recursive: bool = True) -> list[Entry]:
+def scan(folder: str | Path, recursive: bool = True, known: list[Entry] | None = None) -> list[Entry]:
+    """The audio files of a folder.
+
+    known: entries read before; a file unchanged since keeps its entry and is not read again.
+    """
     folder = Path(folder)
     it = folder.rglob("*") if recursive else folder.glob("*")
     files = [p for p in sorted(it, key=lambda x: str(x).lower())
              if not (p.suffix.lower() not in AUDIO_EXT or not p.is_file() or p.name.startswith("._")
                      or BACKUP_DIRNAME in p.parts or any(d in p.parts for d in OLD_BACKUP_DIRNAMES))]
 
+    if not known:
+        return _read_entries(files)
+    before = {e.path: e for e in known}
+    kept = {p: before[p] for p in files if p in before and _unchanged(before[p])}
+    fresh = iter(_read_entries([p for p in files if p not in kept]))
+    return [kept.get(p) or next(fresh) for p in files]
+
+
+def _unchanged(e: Entry) -> bool:
+    try:
+        return e.state is not None and e.state.same_file(e.path.stat())
+    except OSError:
+        return False
+
+
+def _read_entries(files: list[Path]) -> list[Entry]:
     # several files read at once: the disk (and a network share even more) answers in parallel
     if len(files) < 8:
         return [_read_entry(p) for p in files]

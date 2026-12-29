@@ -1,7 +1,10 @@
 """Speed-ups must not change what is proposed or written."""
 import io
+import os
+from pathlib import Path
 
 import pytest
+from mutagen.flac import FLAC
 from PIL import Image
 
 from cratefreak import core, formats, rules
@@ -166,3 +169,65 @@ def test_state_since_sends_only_changed_tracks(tmp_path, monkeypatch):
         assert len(get(f"?since={full['rev']}")["tracks"]) == 1     # an older copy still gets it
     finally:
         srv.shutdown()
+
+
+def _state(path, **fields):
+    return formats.TagState(Path(path), "mp3", {**dict.fromkeys(formats.FIELDS, ""), **fields}, {}, [], [],
+                            "ID3v2.3", False, 0.0, 0, 0)
+
+
+def test_harmonize_proposes_the_most_common_spelling_of_each_group():
+    names = ["DJ Koze", "DJ Koze", "Dj koze", "dj-koze", "Âme", "AME", "Solo", ""]
+    out = rules.harmonize([_state(f"/{i}.mp3", artist=n) for i, n in enumerate(names)])
+    assert {p: v["artist"][0] for p, v in out.items()} == {"/2.mp3": "DJ Koze", "/3.mp3": "DJ Koze", "/4.mp3": "AME"}
+
+
+def test_harmonize_cleans_each_value_once(monkeypatch):
+    # with many names spelled two ways every group used to go over all the tracks again
+    calls = []
+    real = rules.smart_clean
+    monkeypatch.setattr(rules, "smart_clean", lambda *a: calls.append(a) or real(*a))
+    states = [_state(f"/{i}.mp3", artist=f"Artist {i % 50}" if i % 3 else f"ARTIST {i % 50}") for i in range(600)]
+    assert rules.harmonize(states)
+    assert len(calls) <= 100 + len(rules.HARMONIZE_FIELDS)
+
+
+def test_scan_reads_again_only_what_changed(make, tmp_path, monkeypatch):
+    a, b, gone = make(".mp3", "a"), make(".flac", "b"), make(".mp3", "gone")
+    first = core.scan(tmp_path)
+    st = b.stat()
+    f = FLAC(b)
+    f["TITLE"] = "Another"
+    f.save()
+    os.utime(b, ns=(st.st_atime_ns, st.st_mtime_ns))        # some taggers put the old date back
+    gone.unlink()
+    new = make(".mp3", "new")
+    read = []
+    real = formats.read
+    monkeypatch.setattr(formats, "read", lambda p: read.append(Path(p)) or real(p))
+    again = core.scan(tmp_path, known=first)
+    assert [e.path for e in again] == [a, b, new]
+    assert sorted(read) == [b, new]
+    assert again[0] is first[0] and again[1].state.fields["title"] == "Another"
+
+
+def test_scan_tries_an_unreadable_file_again(tmp_path):
+    (tmp_path / "broken.flac").write_bytes(b"junk")
+    first = core.scan(tmp_path)
+    again = core.scan(tmp_path, known=first)
+    assert again[0] is not first[0] and again[0].error
+
+
+def test_covers_are_looked_up_once_per_release_in_any_alphabet(monkeypatch):
+    from cratefreak import app
+    s = app.Session()
+    albums = ["Ночь", "Ночь", "Группа крови"]
+    s.entries = [core.Entry(Path(f"/{i}.mp3"), _state(f"/{i}.mp3", artist="Кино", title=f"T{i}", album=a))
+                 for i, a in enumerate(albums)]
+    s.replan()
+    asked = []
+    monkeypatch.setattr(app.sources, "find_cover", lambda a, t, _s: asked.append(t) or (jpg((900, 900)), "Deezer: x"))
+    done = []
+    monkeypatch.setattr(app.threading, "Thread", lambda target, daemon: type("Now", (), {"start": lambda _: done.append(target())})())
+    s.find_covers()
+    assert done and asked == ["T0", "T2"]

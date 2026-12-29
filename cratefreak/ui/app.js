@@ -1089,8 +1089,12 @@ $("sheet").addEventListener("checkedchange", async (e) => {
 const AC_FIELDS = ["artist", "album_artist", "remixer", "album", "label", "genre", "grouping"]
 let vocab = {}
 // same name written another way: case, accents, "&" / "and", punctuation (as "Make tracks consistent")
-const normKey = (s) => String(s || "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase()
-  .replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "")
+// and letters of every alphabet kept: name_key in rules.py does the same
+const normKey = (s) => {
+  const text = String(s || "")
+  return text.normalize("NFKD").toLowerCase().replace(/&/g, " and ")
+    .replace(/([a-z])[\u0300-\u036f]+/g, "$1").normalize("NFC").replace(/[^\p{L}\p{N}\p{M}]+/gu, "") || text.trim()
+}
 async function loadVocab() {
   try { vocab = await api("/api/values"); vocab._loaded = true } catch { /* no suggestions */ }
 }

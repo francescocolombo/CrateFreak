@@ -135,6 +135,12 @@ class TagState:
     # fields whose value sits in an alias / is missing from one of the places the
     # apps read it (FLAC ORGANIZATION instead of LABEL, grouping only in TIT1...)
     misplaced: set[str] = field(default_factory=set)
+    # changes at every write, even when a program puts the old modification date back
+    ctime_ns: int = 0
+
+    def same_file(self, st) -> bool:
+        """Whether the file is still the one read, from its stat()."""
+        return (st.st_mtime_ns, st.st_size, st.st_ctime_ns) == (self.mtime_ns, self.size, self.ctime_ns)
 
 
 def image_info(data: bytes, kind="front", mime_hint="") -> Cover:
@@ -266,7 +272,7 @@ def _read_id3(path: Path, fmt: str, st) -> TagState:
     covers = [c.detach(path, i, st) for i, c in enumerate(covers)]
     return TagState(path, fmt, fields, raw, covers, extras, ver,
                     fmt == "mp3" and _has_id3v1(path), audio.info.length,
-                    st.st_mtime_ns, st.st_size, misplaced)
+                    st.st_mtime_ns, st.st_size, misplaced, st.st_ctime_ns)
 
 
 def _read_flac(path: Path, st) -> TagState:
@@ -292,7 +298,7 @@ def _read_flac(path: Path, st) -> TagState:
     covers = [c.detach(path, i, st) for i, c in enumerate(covers)]
     extras = [Extra(k, k, " / ".join(v)[:300], " / ".join(v), True) for k, v in items.items() if k not in known]
     return TagState(path, "flac", fields, raw, covers, extras, "Vorbis" if vc else None,
-                    False, audio.info.length, st.st_mtime_ns, st.st_size, misplaced)
+                    False, audio.info.length, st.st_mtime_ns, st.st_size, misplaced, st.st_ctime_ns)
 
 
 # ------------------------------------------------------------------ writing

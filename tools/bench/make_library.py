@@ -4,7 +4,8 @@
 
 Mixed formats (60% MP3, 15% AIFF, 15% FLAC, 10% WAV), 20 s of audio each, covers like
 the stores' (1400 px JPEG ~1 MB, 600 px JPEG, 1000 px PNG), Serato GEOB frames, Traktor
-PRIV on half of the ID3 files, and dirty tags on half the tracks.
+PRIV on half of the ID3 files, and dirty tags on half the tracks. One track in five has the
+artist in capitals, so most artists are spelled two ways.
 --unique-covers gives every release its own cover bytes (same pixels, a different JPEG
 comment), as in a real library: without it the files share 21 covers and every cache hits.
 
@@ -70,6 +71,7 @@ def make(i: int):
     sub.mkdir(parents=True, exist_ok=True)
     art, title = r.choice(ARTISTS), f"Track {i}"
     dirty = r.random() < 0.5
+    tag_artist = art.upper() if r.random() < 0.2 else art
     p = sub / f"{art} - {title}{' (Original Mix)' if dirty else ''}{ext}"
     shutil.copyfile(TEMPLATES / f"t{ext}", p)
     cov = r.choice(COVERS) if r.random() < 0.9 else None
@@ -79,7 +81,7 @@ def make(i: int):
     t = f"{title}  (Original Mix) [www.promo.ru]" if dirty else title
     if ext == ".flac":
         f = FLAC(p)
-        f["TITLE"], f["ARTIST"] = t, art
+        f["TITLE"], f["ARTIST"] = t, tag_artist
         f["ORGANIZATION" if dirty else "LABEL"] = r.choice(LABELS)
         f["GENRE"], f["BPM"], f["INITIALKEY"], f["DATE"] = "Tech House", str(r.randint(118, 130)), "8A", "2024"
         if dirty:
@@ -92,7 +94,7 @@ def make(i: int):
         return
     id3 = ID3()
     id3.add(TIT2(encoding=3, text=[t]))
-    id3.add(TPE1(encoding=3, text=[art]))
+    id3.add(TPE1(encoding=3, text=[tag_artist]))
     id3.add(TPUB(encoding=3, text=[r.choice(LABELS)]))
     id3.add(TALB(encoding=3, text=[f"EP {i // 3}"]))
     id3.add(TDRC(encoding=3, text=["2024"]))

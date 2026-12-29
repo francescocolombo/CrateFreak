@@ -69,6 +69,10 @@ def main(lib: str):
         print(f"preview rebuild (each edit)  {time.perf_counter() - t:6.2f} s")
 
     t = time.perf_counter()
+    S.scan(lib, keep=True)
+    print(f"read again, nothing changed  {time.perf_counter() - t:6.2f} s")
+
+    t = time.perf_counter()
     dups = app._dup_groups()
     body = json.dumps({"tracks": [app._track_json(e, dups) for e in S.entries]}).encode()
     print(f"/api/state                   {time.perf_counter() - t:6.2f} s   {len(body) / 2**20:.1f} MB")
