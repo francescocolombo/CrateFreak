@@ -19,6 +19,12 @@ UI = ("Interface and user experience improvements.",
       "Miglioramenti all'interfaccia e all'esperienza utente.")
 
 CHANGES: list[tuple[str, list[tuple[str, str]]]] = [
+    ("0.6.12", [
+        ("Fixed: with many tracks open, a setting just changed, such as the backup, looked as before for a few "
+         "seconds and the next Apply ignored it.",
+         "Corretto: con molti brani aperti, un'impostazione appena cambiata, come il backup, per qualche secondo "
+         "risultava come prima e l'Applica successivo la ignorava."),
+    ]),
     ("0.6.11", [
         ("Credits: Settings → About now thanks the people who help with cratefreak.",
          "Ringraziamenti: Impostazioni → Informazioni ora ringrazia chi aiuta cratefreak."),

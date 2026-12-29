@@ -105,7 +105,7 @@ def save_settings(auto_clean: bool, rule_flags: dict, key_notation: str = keys.D
                                  "meta_source": meta_source or sources.DEFAULT_META_SOURCE}, indent=2),
                      encoding="utf-8")
     except OSError:
-        pass
+        log.exception("saving the settings failed")
 
 
 DEV = __version__.startswith("0.0.0")

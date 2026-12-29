@@ -53,6 +53,18 @@ def test_plan_cache_rebuilds_only_changed_tracks(make, tmp_path, monkeypatch):
     assert len(built) == 3                 # another setting: every plan again
 
 
+def test_backup_and_store_settings_do_not_rebuild_the_preview(make, tmp_path, monkeypatch):
+    make(".mp3")
+    entries = core.scan(tmp_path)
+    cache = core.PlanCache()
+    options = {"rules": dict(rules.RULE_DEFAULTS), "acoustid_key": "", "meta_source": "beatport"}
+    first = core.propose(entries, options=options, cache=cache)
+    changed = {"rules": {**rules.RULE_DEFAULTS, "backup": False}, "acoustid_key": "8XaBELgH", "meta_source": "deezer"}
+    assert core.propose(entries, options=changed, cache=cache)[0] is first[0]
+    changed["rules"]["clean_text"] = False
+    assert core.propose(entries, options=changed, cache=cache)[0] is not first[0]
+
+
 def test_plan_cache_same_result_as_without(make, tmp_path):
     for i, ext in enumerate([".mp3", ".flac", ".aiff", ".wav"]):
         make(ext, f"t{i}")

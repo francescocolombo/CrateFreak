@@ -90,14 +90,55 @@ const backupOn = () => (state.rules || []).find((r) => r.key === "backup")?.on !
 const undoAction = () => ({ action: { label: T("Undo"), onAction: () => { historyGo("undo", true) } } })
 const fail = (e) => toast.error(T("Error"), { description: e.message })
 
-async function refresh() {
-  state = await api("/api/state")
-  renderFolder()
-  renderUndo()
-  renderOrgShown()
+// Settings are in force in the window at once, whatever the app is still working on: on a big folder a
+// changed rule takes seconds to rebuild the preview. `unsaved` keeps each change over the answers of
+// /api/state until one asked after the save arrives; an answer older than the one shown is dropped.
+const unsaved = new Set()
+let clock = 0, newestAsk = 0
+let saving = Promise.resolve()               // one save at a time, in the order they were made
+function putOptions(s, { rules = {}, ...rest }) {
+  for (const x of s.rules) if (x.key in rules) x.on = rules[x.key]
+  Object.assign(s, rest)
+}
+async function loadState(read = () => api("/api/state")) {
+  const asked = ++clock
+  const s = await read()
+  if (asked < newestAsk) return
+  newestAsk = asked
+  for (const p of unsaved) {
+    if (p.saved && p.saved < asked) unsaved.delete(p)
+    else putOptions(s, p.options)
+  }
+  state = s
+}
+async function saveOptions(options) {
+  const p = { options, saved: 0 }
+  unsaved.add(p)
+  putOptions(state, options)
+  renderBackup()
+  const save = saving.then(() => api("/api/options", options))
+  saving = save.catch(() => {})
+  try {
+    await save
+    p.saved = ++clock
+  } catch (e) {
+    unsaved.delete(p)
+    await refresh().catch(() => {})          // back to what the app really has
+    throw e
+  }
+}
+function renderBackup() {
   for (const el of document.querySelectorAll(".backup-path")) el.textContent = state.backup
   $("backup-on").hidden = !backupOn()
   $("backup-off").hidden = backupOn()
+}
+
+async function refresh() {
+  await loadState()
+  renderFolder()
+  renderUndo()
+  renderOrgShown()
+  renderBackup()
   renderRows()
   await renderPanel()
   watchCovers()
@@ -129,7 +170,7 @@ async function pollCovers() {
   try {
     const before = new Map(state.tracks.map((t) => [t.path, sig(t)]))
     const metaWas = state.meta_job && state.meta_job.running
-    state = await stateSince(state)
+    await loadState(() => stateSince(state))
     renderRows()
     if (metaWas && !state.meta_job.running) metaFinished()
     const changed = state.tracks.some((t) => selected.has(t.path) && before.get(t.path) !== sig(t))
@@ -1232,17 +1273,27 @@ function nameExample() {
   const ext = t.rel.includes(".") ? t.rel.slice(t.rel.lastIndexOf(".")) : ""
   $("name-example").textContent = T("Example: {name}", { name: name.replace(/\s+/g, " ").trim() + ext })
 }
-let patTimer = 0
-$("name-pattern").addEventListener("input", () => {
-  nameExample()
-  clearTimeout(patTimer)
-  patTimer = setTimeout(async () => {
+// A setting saved while you type. Returns the function that saves now what is still waiting.
+function savedTyping(input, key, done, failed) {
+  let timer = 0
+  const save = async () => {
+    if (!timer) return
+    clearTimeout(timer)
+    timer = 0
     try {
-      await api("/api/options", { name_pattern: $("name-pattern").value })
-      await refresh()
-    } catch (err) { $("name-example").textContent = err.message }
-  }, 600)
-})
+      await saveOptions({ [key]: input.value })
+      await done()
+    } catch (err) { failed(err) }
+  }
+  input.addEventListener("input", () => {
+    clearTimeout(timer)
+    timer = setTimeout(save, 600)
+  })
+  return save
+}
+$("name-pattern").addEventListener("input", nameExample)
+const savePattern = savedTyping($("name-pattern"), "name_pattern", refresh,
+  (err) => { $("name-example").textContent = err.message })
 // Settings → Language: "auto" follows the Mac. The page reloads in the new language.
 function renderLanguage() {
   const names = { auto: T("Automatic (language of the Mac)"), ...languages }
@@ -1253,11 +1304,13 @@ function renderLanguage() {
 $("language").addEventListener("valuechange", async (e) => {
   if (!e.detail.value || e.detail.value === (state.language || "auto")) return
   try {
-    await api("/api/options", { language: e.detail.value })
+    await saveTyped()                        // the page is about to reload
+    await saveOptions({ language: e.detail.value })
     location.reload()
   } catch (err) { fail(err) }
 })
 async function openRules(tab) {
+  saveTyped()                                // before the fields are filled in again
   renderRules()
   await customElements.whenDefined("ui-dialog")
   if (tab) $("rules-tabs").value = tab
@@ -1265,22 +1318,16 @@ async function openRules(tab) {
 }
 $("rules-open").addEventListener("click", () => openRules().catch(fail))
 // AcoustID key: saved while you type, like the name pattern
-let keyTimer = 0
 function acoustidNote() {
   $("acoustid-note").textContent = !state.fpcalc ? T("fpcalc (Chromaprint) is missing: the downloaded app has it already; from source install it with brew install chromaprint.")
     : state.acoustid_key ? T("Key saved: “Recognize by sound” is in Update data from…, under the waveform.") : ""
 }
-$("acoustid-key").addEventListener("input", () => {
-  clearTimeout(keyTimer)
-  keyTimer = setTimeout(async () => {
-    try {
-      await api("/api/options", { acoustid_key: $("acoustid-key").value })
-      state = await api("/api/state")
-      acoustidNote()
-      $("recognize").hidden = !state.acoustid_key
-    } catch (err) { $("acoustid-note").textContent = err.message }
-  }, 600)
-})
+const saveAcoustid = savedTyping($("acoustid-key"), "acoustid_key", async () => {
+  await loadState()
+  acoustidNote()
+  $("recognize").hidden = !state.acoustid_key
+}, (err) => { $("acoustid-note").textContent = err.message })
+const saveTyped = () => Promise.all([savePattern(), saveAcoustid()])
 $("licenses-btn").addEventListener("click", async () => {
   const box = $("licenses")
   try { box.textContent ||= (await api("/api/licenses")).text } catch (err) { return fail(err) }
@@ -1309,16 +1356,16 @@ $("rules-dlg").addEventListener("checkedchange", async (e) => {
   const key = e.target.closest("[data-rule]")?.dataset.rule
   if (!key) return
   try {
-    await api("/api/options", { rules: { [key]: e.detail.value } })
+    await saveOptions({ rules: { [key]: e.detail.value } })
     await refresh()
-  } catch (err) { fail(err) }
+  } catch (err) { fail(err); renderRules() }
 }, { capture: true })   // checkedchange does not bubble
 async function setNotation(value) {
   if (!value || value === state.key_notation) return
   try {
-    await api("/api/options", { key_notation: value })
+    await saveOptions({ key_notation: value })
     await refresh()
-  } catch (err) { fail(err) }
+  } catch (err) { fail(err); renderRules() }
 }
 $("notation").addEventListener("valuechange", (e) => setNotation(e.detail.value))
 
@@ -1696,7 +1743,7 @@ document.querySelectorAll("#fill-list [data-source]").forEach((it) => it.addEven
     if (!paths.length) paths = tracks.map((t) => t.path)
     const r = await api("/api/find_meta", { paths, source: src.key })
     if (!r.started) return toast.info(T("Already searching"), { description: T("Wait for the search in progress to finish.") })
-    state = await api("/api/state")
+    await loadState()
     renderRows()
     watchCovers()
   } catch (e) { fail(e) }
@@ -1712,7 +1759,7 @@ $("recognize").addEventListener("click", async () => {
   try {
     const r = await api("/api/find_meta", { paths, recognize: true })
     if (!r.started) return toast.info(T("Already searching"), { description: T("Wait for the search in progress to finish.") })
-    state = await api("/api/state")
+    await loadState()
     renderRows()
     watchCovers()
   } catch (e) { fail(e) }
