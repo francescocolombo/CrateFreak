@@ -370,12 +370,13 @@ class Session:
 
     def scan(self, folder: str, keep: bool = False):
         """Read the folder. keep=True (re-read the same folder) keeps the edits and
-        covers not written yet for the files that are still there."""
+        covers not written yet for the files that are still there, and reads only the
+        files changed since."""
         with self.lock:
             folder = Path(folder).expanduser()
             keep = keep and folder == self.folder
             self.folder = folder
-            self.entries = core.scan(self.folder)
+            self.entries = core.scan(self.folder, known=self.entries if keep else None)
             self._remember_folder()
             self.thumbs.clear()
             self.gen += 1

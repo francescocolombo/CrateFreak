@@ -831,18 +831,25 @@ def harmonize(states: list[TagState], on: set[str] | None = None
     """
     out: dict[str, dict[str, tuple[str, str]]] = defaultdict(dict)
     for name in HARMONIZE_FIELDS:
-        groups: dict[str, Counter] = defaultdict(Counter)
+        # runs at every preview rebuild: each distinct value is cleaned once, and each group
+        # keeps its own tracks, so the cost grows with the tracks and not with tracks x groups
+        cleaned: dict[str, tuple[str, str]] = {}            # value in the file -> (cleaned, group)
+        groups: dict[str, list[tuple[TagState, str]]] = defaultdict(list)
         for s in states:
-            v = smart_clean(name, s.fields.get(name, ""), on)[0]
+            raw = s.fields.get(name, "")
+            if raw not in cleaned:
+                v = smart_clean(name, raw, on)[0]
+                cleaned[raw] = (v, _norm_key(v))
+            v, key = cleaned[raw]
             if v:
-                groups[_norm_key(v)][v] += 1
-        for key, counter in groups.items():
+                groups[key].append((s, v))
+        for members in groups.values():
+            counter = Counter(v for _, v in members)
             if len(counter) < 2:
                 continue
             # most common; on a tie prefer the one with more capitals ("DJ Koze" > "Dj koze")
             best = max(counter, key=lambda v: (counter[v], sum(ch.isupper() for ch in v)))
-            for s in states:
-                v = smart_clean(name, s.fields.get(name, ""), on)[0]
-                if v and v != best and _norm_key(v) == key:
+            for s, v in members:
+                if v != best:
                     out[str(s.path)][name] = (best, T("Make spelling consistent"))
     return out

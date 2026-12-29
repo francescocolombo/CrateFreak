@@ -19,6 +19,12 @@ UI = ("Interface and user experience improvements.",
       "Miglioramenti all'interfaccia e all'esperienza utente.")
 
 CHANGES: list[tuple[str, list[tuple[str, str]]]] = [
+    ("0.6.13", [
+        ("Faster on big folders: the preview updates much sooner when the same names are written in different ways, "
+         "and reading the folder again opens only the files that changed.",
+         "Più veloce con le cartelle grandi: l'anteprima si aggiorna molto prima quando gli stessi nomi sono scritti "
+         "in modi diversi, e rileggere la cartella apre solo i file cambiati."),
+    ]),
     ("0.6.12", [
         ("Fixed: with many tracks open, a setting just changed, such as the backup, looked as before for a few "
          "seconds and the next Apply ignored it.",
