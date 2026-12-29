@@ -19,6 +19,10 @@ UI = ("Interface and user experience improvements.",
       "Miglioramenti all'interfaccia e all'esperienza utente.")
 
 CHANGES: list[tuple[str, list[tuple[str, str]]]] = [
+    ("0.6.11", [
+        ("Credits: Settings → About now thanks the people who help with cratefreak.",
+         "Ringraziamenti: Impostazioni → Informazioni ora ringrazia chi aiuta cratefreak."),
+    ]),
     ("0.6.10", [
         UI,
     ]),
