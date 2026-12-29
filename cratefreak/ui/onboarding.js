@@ -92,7 +92,7 @@ export function startOnboarding(root, { brand, news, notation, drop, calm, choos
     </section>
     <div class="ob-stage"><div class="ob-set">
       <div class="ob-card">
-        <header class="ob-head">${icon("folder")}<span class="ob-where">${["Promo", T("My music")].map((name) => `<span><strong>${name}</strong> <span class="muted">${Tn(TRACKS.length, "{n} track", "{n} tracks")}</span></span>`).join("")}</span></header>
+        <header class="ob-head">${icon("folder")}<span class="ob-where">${[T("To sort"), T("My music")].map((name) => `<span><strong>${name}</strong> <span class="muted">${Tn(TRACKS.length, "{n} track", "{n} tracks")}</span></span>`).join("")}</span></header>
         ${Object.entries(SHELVES).map(([field, { dirs }]) => dirs.map((d, i) => `
           <div class="ob-dir" data-by="${field}" style="top:${d.y}px;--i:${i}">${icon("folder")}<b>${d.name}</b><span class="badge secondary">${d.count}</span></div>`).join("")).join("")}
         ${TRACKS.map((t, i) => `
