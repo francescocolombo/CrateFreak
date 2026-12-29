@@ -125,6 +125,10 @@ Hai trovato un problema o ti manca qualcosa? Usa *Segnala un problema* in Impost
 
 L'app è scritta in Python. Per avviarla da sorgente, modificarla o pubblicare una versione, vedi [CONTRIBUTING.it.md](CONTRIBUTING.it.md).
 
+## Ringraziamenti
+
+Grazie a **Matthew Tronca** e **FCMT** per l'aiuto che danno a cratefreak.
+
 ## Licenza
 
 cratefreak è software libero con licenza [GNU General Public License](LICENSE), versione 3 o successiva. Usa
