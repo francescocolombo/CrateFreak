@@ -28,6 +28,7 @@ CHANGES: list[tuple[str, list[tuple[str, str]]]] = [
          "so an artist or a cover could be proposed for the wrong track.",
          "Corretto: nomi diversi in alfabeti non latini, come cirillico o giapponese, erano presi per lo stesso nome, "
          "e un artista o una copertina potevano essere proposti per il brano sbagliato."),
+        UI,
     ]),
     ("0.6.12", [
         ("Fixed: with many tracks open, a setting just changed, such as the backup, looked as before for a few "
