@@ -133,9 +133,12 @@ class PlanCache:
         self._lock = threading.Lock()
 
     def settings(self, auto_clean: bool, options: dict | None):
-        key = json.dumps([auto_clean, options], sort_keys=True, default=str)
+        used = {k: v for k, v in (options or {}).items() if k not in ("acoustid_key", "meta_source")}
+        if "rules" in used:
+            used["rules"] = {k: v for k, v in used["rules"].items() if k != "backup"}
+        key = json.dumps([auto_clean, used], sort_keys=True, default=str)
         with self._lock:
-            if key != self._settings:           # another rule or notation: every plan changes
+            if key != self._settings:           # another rule or notation: every plan changes (backup, no)
                 self._plans.clear()
                 self._settings = key
 
