@@ -125,6 +125,10 @@ Found a problem or missing something? Use *Report a problem* in Settings → Abo
 
 The app is written in Python. To run it from source, change it or publish a version, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Credits
+
+Thank you to **Matthew Tronca** and **FCMT** for their help with cratefreak.
+
 ## License
 
 cratefreak is free software under the [GNU General Public License](LICENSE), version 3 or later. It uses
