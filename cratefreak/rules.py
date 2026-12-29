@@ -652,7 +652,7 @@ def build_plan(state: TagState, edits: dict[str, str] | None = None,
         mix = clean_text(store.get("mix", ""))
         t = target.get("title", "")
         if "mix_in_title" in on and mix and t and "title" not in edits and not re.search(r"[(\[]", t) \
-                and norm_title(t) == norm_title(store.get("title", "")):
+                and name_key(t) == name_key(store.get("title", "")):
             put("title", f"{t} ({mix})", T("Mix from {source}", source=src), src)
     # (the store ID is no longer written: one already in the file is still read by the search)
 
@@ -806,20 +806,19 @@ def build_plan(state: TagState, edits: dict[str, str] | None = None,
                 touch, id3_version, strip_v1, rename_to, set_extra, cover_from)
 
 
-def norm_title(s: str) -> str:
-    s = unicodedata.normalize("NFKD", s or "").encode("ascii", "ignore").decode().lower()
-    return re.sub(r"[^a-z0-9]+", "", s)
+def name_key(s: str) -> str:
+    """The same for two spellings of one name: case, accents on Latin letters, punctuation and
+    "&" / "and" do not count. Letters of every alphabet do: dropping them would make all the
+    names in Cyrillic or Japanese equal. A name of symbols only ("!!!") is its own key.
+    normKey in ui/app.js does the same."""
+    k = unicodedata.normalize("NFKD", s or "").lower().replace("&", " and ")
+    k = unicodedata.normalize("NFC", re.sub(r"([a-z])[\u0300-\u036f]+", r"\1", k))
+    return "".join(c for c in k if unicodedata.category(c)[0] in "LNM") or (s or "").strip()
 
 
 # ------------------------------------------------------------- harmonisation
 
 HARMONIZE_FIELDS = ("artist", "album_artist", "remixer", "label", "genre")
-
-
-def _norm_key(s: str) -> str:
-    s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().lower()
-    s = s.replace("&", " and ")
-    return re.sub(r"[^a-z0-9]+", "", s)
 
 
 def harmonize(states: list[TagState], on: set[str] | None = None
@@ -839,7 +838,7 @@ def harmonize(states: list[TagState], on: set[str] | None = None
             raw = s.fields.get(name, "")
             if raw not in cleaned:
                 v = smart_clean(name, raw, on)[0]
-                cleaned[raw] = (v, _norm_key(v))
+                cleaned[raw] = (v, name_key(v))
             v, key = cleaned[raw]
             if v:
                 groups[key].append((s, v))

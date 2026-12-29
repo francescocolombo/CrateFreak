@@ -216,3 +216,18 @@ def test_scan_tries_an_unreadable_file_again(tmp_path):
     first = core.scan(tmp_path)
     again = core.scan(tmp_path, known=first)
     assert again[0] is not first[0] and again[0].error
+
+
+def test_covers_are_looked_up_once_per_release_in_any_alphabet(monkeypatch):
+    from cratefreak import app
+    s = app.Session()
+    albums = ["Ночь", "Ночь", "Группа крови"]
+    s.entries = [core.Entry(Path(f"/{i}.mp3"), _state(f"/{i}.mp3", artist="Кино", title=f"T{i}", album=a))
+                 for i, a in enumerate(albums)]
+    s.replan()
+    asked = []
+    monkeypatch.setattr(app.sources, "find_cover", lambda a, t, _s: asked.append(t) or (jpg((900, 900)), "Deezer: x"))
+    done = []
+    monkeypatch.setattr(app.threading, "Thread", lambda target, daemon: type("Now", (), {"start": lambda _: done.append(target())})())
+    s.find_covers()
+    assert done and asked == ["T0", "T2"]

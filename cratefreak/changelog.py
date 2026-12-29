@@ -24,6 +24,10 @@ CHANGES: list[tuple[str, list[tuple[str, str]]]] = [
          "and reading the folder again opens only the files that changed.",
          "Più veloce con le cartelle grandi: l'anteprima si aggiorna molto prima quando gli stessi nomi sono scritti "
          "in modi diversi, e rileggere la cartella apre solo i file cambiati."),
+        ("Fixed: different names in non-Latin alphabets, such as Cyrillic or Japanese, were taken for the same name, "
+         "so an artist or a cover could be proposed for the wrong track.",
+         "Corretto: nomi diversi in alfabeti non latini, come cirillico o giapponese, erano presi per lo stesso nome, "
+         "e un artista o una copertina potevano essere proposti per il brano sbagliato."),
     ]),
     ("0.6.12", [
         ("Fixed: with many tracks open, a setting just changed, such as the backup, looked as before for a few "

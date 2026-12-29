@@ -477,7 +477,7 @@ class Session:
                 if path in self.tried or path in self.found or path in self.covers or not self.needs_cover(path):
                     continue
                 t = plan.target
-                key = (sources.norm(t.get("album_artist") or t.get("artist", "")), sources.norm(t.get("album", ""))) \
+                key = (rules.name_key(t.get("album_artist") or t.get("artist", "")), rules.name_key(t["album"])) \
                     if t.get("album") else (path,)
                 groups.setdefault(key, []).append(path)
             if not groups:

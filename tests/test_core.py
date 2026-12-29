@@ -419,3 +419,24 @@ def test_a_new_install_stays_off_at_the_next_start(tmp_path, monkeypatch):
     (tmp_path / "seen-version.txt").write_text("0.6.6")
     (tmp_path / "vocabulary.json").write_text("{}")
     assert app.load_settings()["rules"]["rename_file"] is False
+
+
+@pytest.mark.parametrize("a,b", [("DJ Koze", "dj  koze"), ("Âme", "Ame"), ("Simon & Garfunkel", "Simon and Garfunkel"),
+                                 ("КИНО", "Кино"), ("Jay-Z", "Jay Z"), ("DJ Кино", "dj кино")])
+def test_name_key_same_name(a, b):
+    assert rules.name_key(a) == rules.name_key(b)
+
+
+@pytest.mark.parametrize("a,b", [("Кино", "Звери"), ("DJ Кино", "DJ Звери"), ("日本", "東京"), ("バス", "ハス"),
+                                 ("की", "का"), ("!!!", "???"), ("Май", "Маи")])
+def test_name_key_different_names(a, b):
+    assert rules.name_key(a) != rules.name_key(b)
+
+
+def test_harmonize_keeps_names_in_other_alphabets_apart(make, tmp_path):
+    from mutagen.id3 import TPE1
+    for i, name in enumerate(("Кино", "Кино", "Звери", "КИНО")):
+        p = make(".mp3", f"t{i}")
+        t = ID3(p); t.setall("TPE1", [TPE1(encoding=3, text=[name])]); t.save(p, v2_version=4)
+    plans = core.propose(core.scan(tmp_path))
+    assert [pl.target["artist"] for pl in plans] == ["Кино", "Кино", "Звери", "Кино"]
