@@ -1,0 +1,32 @@
+# Renders the layered app icon (packaging/CrateFreak.icon, made for Icon Composer) in its
+# light, dark and tinted looks and compiles it with actool, to check it without a release.
+name: Icon preview
+
+on:
+  workflow_dispatch:
+
+jobs:
+  icon:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile
+        run: packaging/compile_icon.sh out
+      - name: Render
+        run: |
+          set -x
+          xcodebuild -version
+          ls -la out; cat out/partial.plist
+          xcrun assetutil --info out/Assets.car | head -80
+          ICTOOL=$(find "$(xcode-select -p)/../Applications" -path "*Icon Composer.app*" -name ictool -type f | head -1)
+          "$ICTOOL" --help 2>&1 | head -40 || true
+          echo "ictool: $ICTOOL"
+          for r in Default Dark TintedLight TintedDark ClearLight ClearDark; do
+            "$ICTOOL" packaging/CrateFreak.icon --export-image --output-file "out/icon-$r.png" \
+              --platform macOS --rendition "$r" --width 512 --height 512 --scale 1 || true
+          done
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: icon-preview
+          path: out

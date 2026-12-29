@@ -1,0 +1,37 @@
+# Rewrites the text of the releases already published (never their files) from cratefreak/changelog.py,
+# after a change to tools/release_notes.py or to an old changelog line.
+# Start it by hand; with "preview" on it only prints the pages.
+name: Update release pages
+
+on:
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: "Only print the pages, change nothing"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write the pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIEW: ${{ inputs.preview }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft | not) | [.id, .tag_name, (.assets | map(.name) | join(" "))] | @tsv' > releases.tsv
+          while IFS=$'\t' read -r id tag assets; do
+            # shellcheck disable=SC2086  # the file names have no spaces
+            python3 tools/release_notes.py "${tag#v}" $assets > page.md
+            echo "::group::$tag"; cat page.md; echo "::endgroup::"
+            if [ "$PREVIEW" != "true" ]; then
+              gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -F body=@page.md --silent < /dev/null
+            fi
+          done < releases.tsv

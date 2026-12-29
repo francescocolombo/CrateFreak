@@ -1,0 +1,41 @@
+# Tests on every pull request, plus the real window on a Mac.
+name: Check
+
+on:
+  pull_request:
+    paths: ["cratefreak/**", "packaging/**", "tests/**", "tools/**", "requirements.txt", ".github/workflows/check.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install mutagen Pillow requests beautifulsoup4 pytest
+          python -m pytest -q tests
+
+  mac:
+    runs-on: macos-15-intel     # the window is the same; Apple silicon runners were out of capacity
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt pytest
+      - name: Window
+        run: python packaging/window_check.py
+      - name: Server guard, update script and licenses
+        run: python -m pytest -q tests/test_safety.py -k "page or json or update or swap or names or settings or licenses"

@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="en" class="i18n-pending">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>cratefreak</title>
+  <link rel="icon" href="favicon.png" />
+  <link rel="stylesheet" href="vendor/ui-sdk/web.css" />
+  <link rel="stylesheet" href="app.css" />
+  <link rel="stylesheet" href="onboarding.css" />
+  <script type="module" src="vendor/ui-sdk/web.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="top">
+   <div class="bar tool-bar">
+    <span id="brand" class="brand"></span>
+    <div class="folder">
+      <ui-button><button id="pick" type="button"><i data-icon="folder-open"></i>Choose folder…</button></ui-button>
+      <span id="folder-name" class="folder-name" hidden></span>
+      <ui-tooltip-trigger for="tip" payload="Read the folder again" hidden><button id="rescan" type="button" aria-label="Read the folder again"><i data-icon="refresh-cw"></i></button></ui-tooltip-trigger>
+    </div>
+    <span id="update" class="update" hidden>
+      <span id="update-text"></span>
+      <ui-button><button id="update-btn" type="button"><i data-icon="download"></i>Update now</button></ui-button>
+    </span>
+    <span class="top-actions">
+      <ui-tooltip-trigger for="tip" payload="Select the tracks to organize: copy or move them into folders by genre, artist…" hidden><ui-button disabled focusable-when-disabled><button id="org-open" type="button"><i data-icon="folder-tree"></i>Organize…</button></ui-button></ui-tooltip-trigger>
+      <!-- two actions on the same history: one piece of glass, one tab stop. While disabled they can
+           still be reached, and the tooltip says why -->
+      <ui-toolbar class="history-btns" aria-label="History">
+        <ui-tooltip-trigger for="tip" payload="Nothing to undo"><ui-toolbar-button disabled><button id="undo-btn" type="button" aria-label="Undo"><i data-icon="undo-2"></i></button></ui-toolbar-button></ui-tooltip-trigger>
+        <ui-tooltip-trigger for="tip" payload="Nothing to redo"><ui-toolbar-button disabled><button id="redo-btn" type="button" aria-label="Redo"><i data-icon="redo-2"></i></button></ui-toolbar-button></ui-tooltip-trigger>
+      </ui-toolbar>
+      <!-- "Data from Beatport": the search runs in a hidden window; this is what the user sees.
+           If Beatport wants a person, it stops here and offers to go on by hand -->
+      <ui-dialog id="meta-dlg" dismissible="false">
+        <ui-dialog-backdrop hidden></ui-dialog-backdrop>
+        <ui-dialog-content hidden class="rules-content meta-content">
+          <div class="prog-head">
+            <span id="meta-mark" class="prog-mark"><i data-icon="arrow-down"></i></span>
+            <ui-dialog-title id="meta-title">Data from Beatport</ui-dialog-title>
+            <ui-dialog-description id="meta-desc"></ui-dialog-description>
+          </div>
+          <ui-progress id="meta-prog" value="0" max="100" aria-label="Progress">
+            <ui-progress-label id="meta-now" class="muted"></ui-progress-label>
+            <ui-progress-value></ui-progress-value>
+            <ui-progress-track><ui-progress-indicator></ui-progress-indicator></ui-progress-track>
+          </ui-progress>
+          <div class="actions">
+            <ui-button><button id="meta-stop" type="button">Stop</button></ui-button>
+            <ui-button hidden><button id="meta-later" type="button">Later</button></ui-button>
+            <ui-button hidden><button id="meta-manual" type="button" data-variant="solid">Choose by hand</button></ui-button>
+          </div>
+        </ui-dialog-content>
+      </ui-dialog>
+      <ui-alert-dialog id="undo-dlg">
+        <ui-alert-dialog-backdrop hidden></ui-alert-dialog-backdrop>
+        <ui-alert-dialog-content hidden class="rules-content">
+          <ui-alert-dialog-title id="undo-title">Undo?</ui-alert-dialog-title>
+          <ui-alert-dialog-description id="undo-desc"></ui-alert-dialog-description>
+          <div class="actions">
+            <ui-alert-dialog-close><button type="button">Leave it</button></ui-alert-dialog-close>
+            <ui-alert-dialog-close value="ok"><button id="undo-ok" type="button" data-variant="solid">Put the originals back</button></ui-alert-dialog-close>
+          </div>
+        </ui-alert-dialog-content>
+      </ui-alert-dialog>
+      <ui-tooltip-trigger for="tip" payload="Settings"><button id="rules-open" type="button" aria-label="Settings"><i data-icon="settings"></i></button></ui-tooltip-trigger>
+      <ui-dialog id="rules-dlg">
+        <ui-dialog-backdrop hidden></ui-dialog-backdrop>
+        <ui-dialog-content hidden class="rules-content settings-content">
+          <ui-dialog-title>Settings</ui-dialog-title>
+          <ui-dialog-description>Choose what the app suggests. The track sheet updates right away; the files change only when you press Apply.</ui-dialog-description>
+          <ui-tabs default-value="tag" id="rules-tabs" class="rules-tabs">
+            <ui-tabs-list aria-label="Settings groups">
+              <ui-tabs-tab value="tag"><button type="button">Tags and key</button></ui-tabs-tab>
+              <ui-tabs-tab value="text"><button type="button">Text</button></ui-tabs-tab>
+              <ui-tabs-tab value="cover"><button type="button">Covers</button></ui-tabs-tab>
+              <ui-tabs-tab value="store"><button type="button">Online stores</button></ui-tabs-tab>
+              <ui-tabs-tab value="file"><button type="button">File</button></ui-tabs-tab>
+              <ui-tabs-tab value="language"><button type="button">Language</button></ui-tabs-tab>
+              <ui-tabs-tab value="news"><button type="button">Changelog</button></ui-tabs-tab>
+              <ui-tabs-tab value="about"><button type="button">About</button></ui-tabs-tab>
+            </ui-tabs-list>
+            <ui-tabs-panel value="tag">
+              <section class="notation">
+                <strong>Key notation</strong>
+                <span class="muted">How to write the key, including the one taken from the stores. The Mixed In Key field stays as it is.</span>
+                <ui-radio-group id="notation" aria-label="Key notation"></ui-radio-group>
+              </section>
+              <div class="rules" data-group="tag"></div>
+            </ui-tabs-panel>
+            <ui-tabs-panel value="text"><div class="rules" data-group="text"></div></ui-tabs-panel>
+            <ui-tabs-panel value="cover"><div class="rules" data-group="cover"></div></ui-tabs-panel>
+            <ui-tabs-panel value="store">
+              <div class="rules" data-group="store"></div>
+              <ui-field class="pattern" id="acoustid">
+                <ui-field-label>Recognize by sound (AcoustID)</ui-field-label>
+                <ui-field-description>Recognizes tracks without tags by their sound. It needs a free key: create it on
+                  <a href="#" data-open="https://acoustid.org/new-application">acoustid.org</a>
+                  (sign in with Google or MusicBrainz, name “cratefreak”) and paste it here.</ui-field-description>
+                <ui-input><input id="acoustid-key" placeholder="AcoustID application key" autocomplete="off" spellcheck="false" /></ui-input>
+                <span id="acoustid-note" class="muted" role="status"></span>
+              </ui-field>
+            </ui-tabs-panel>
+            <ui-tabs-panel value="file">
+              <div class="rules" data-group="file"></div>
+              <ui-field class="pattern">
+                <ui-field-label>Name pattern</ui-field-label>
+                <ui-field-description id="name-fields">If a track lacks a field of the pattern, its name does not change. Fields: {fields}.</ui-field-description>
+                <ui-input><input id="name-pattern" placeholder="{artist} - {title}" /></ui-input>
+                <span id="name-example" class="muted"></span>
+              </ui-field>
+              <div class="rules" data-group="backup"></div>
+              <span class="muted backup-where">Folder: <code class="backup-path"></code></span>
+            </ui-tabs-panel>
+            <ui-tabs-panel value="language">
+              <section class="notation">
+                <strong>Language of the app</strong>
+                <span class="muted">Automatic follows the language of the Mac: Italian if the Mac is in Italian, English otherwise.</span>
+                <ui-radio-group id="language" aria-label="Language of the app"></ui-radio-group>
+              </section>
+            </ui-tabs-panel>
+            <ui-tabs-panel value="news"><div id="news-tab" class="news-list"></div></ui-tabs-panel>
+            <ui-tabs-panel value="about" id="about">
+              <section class="about-brand">
+                <div id="about-logo"></div>
+                <p>All your tracks, fixed.</p>
+              </section>
+              <section class="notation">
+                <strong>Help</strong>
+                <span class="muted">Something does not work, or is missing? Write it on GitHub, in English or Italian: the page opens with the versions of the app and of macOS already filled in, and nothing is sent until you submit it. It needs a free GitHub account.</span>
+                <div class="about-links">
+                  <ui-button><button type="button" id="tour-btn">Take the tour</button></ui-button>
+                  <ui-button><button type="button" id="report-btn">Report a problem</button></ui-button>
+                </div>
+              </section>
+              <section class="notation">
+                <strong>Independent project</strong>
+                <span class="muted">cratefreak is not affiliated with, sponsored or endorsed by Apple, Beatport, Deezer, Traxsource, Bandcamp, Juno Download, MusicBrainz, AcoustID, Native Instruments, Serato or AlphaTheta. Their names belong to their respective owners and are used only to indicate compatibility or the source of data. Apple Music and Mac are trademarks of Apple Inc.</span>
+              </section>
+              <section class="notation">
+                <strong>Data and covers</strong>
+                <span class="muted">Data and images come from third-party services and remain the property of their respective owners. cratefreak does not host them and does not guarantee their accuracy. You are responsible for complying with each service's terms and with the rights in your files.</span>
+              </section>
+              <section class="notation">
+                <strong>Privacy</strong>
+                <span class="muted">No account, ads or usage analytics. Your audio files never leave the Mac. To look up data and covers, also by itself when a cover is missing, the app sends artist, title or ISRC to the online stores and MusicBrainz; to recognize a track it sends AcoustID an audio fingerprint and the duration. At launch it asks GitHub whether there is a new version. As with any connection, these services see your IP address.</span>
+              </section>
+              <section class="notation">
+                <strong>Warranty and licenses</strong>
+                <span class="muted">cratefreak comes without any warranty, to the extent permitted by law. Keep a copy of your files before changing them. It is free software under the GNU General Public License, version 3 or later: the source code is on GitHub. The licenses of everything it includes are below.</span>
+                <div class="about-links">
+                  <ui-button><button type="button" id="licenses-btn">Licenses</button></ui-button>
+                  <ui-button><button type="button" id="source-btn">Source code</button></ui-button>
+                </div>
+                <pre id="licenses" tabindex="0" aria-label="Licenses" hidden></pre>
+              </section>
+            </ui-tabs-panel>
+          </ui-tabs>
+          <!-- every setting is saved as soon as it changes: nothing to confirm, only to close.
+               Last in the source, so the dialog still opens with the focus on the tabs -->
+          <ui-dialog-close><button type="button" class="dialog-x" aria-label="Close" title="Close (Esc)"><i data-icon="x"></i></button></ui-dialog-close>
+        </ui-dialog-content>
+      </ui-dialog>
+      <ui-dialog id="org-dlg">
+        <ui-dialog-backdrop hidden></ui-dialog-backdrop>
+        <ui-dialog-content hidden class="rules-content org-content">
+          <ui-dialog-title>Organize tracks</ui-dialog-title>
+          <ui-dialog-description id="org-desc"></ui-dialog-description>
+          <p id="org-pending" class="org-note" hidden></p>
+          <section class="org-step">
+            <strong>Destination</strong>
+            <div class="org-dest">
+              <ui-button><button id="org-dest-pick" type="button"><i data-icon="folder-open"></i>Choose folder…</button></ui-button>
+              <span id="org-dest" class="org-path muted">No folder chosen</span>
+            </div>
+          </section>
+          <section class="org-step">
+            <strong>Folders</strong>
+            <div id="org-presets" class="org-chips" role="group" aria-label="Ready-made schemas"></div>
+            <div class="org-pattern">
+              <ui-input><input id="org-pattern" aria-label="Folder schema" aria-describedby="org-hint" placeholder="{genre}/{artist}" spellcheck="false" autocomplete="off" /></ui-input>
+              <ui-tooltip-trigger for="tip" payload="Save this schema with the ready-made ones"><ui-button disabled><button id="org-save" type="button"><i data-icon="plus"></i>Save</button></ui-button></ui-tooltip-trigger>
+            </div>
+            <div id="org-tokens" class="org-chips org-tokens" role="group" aria-label="Add a field"></div>
+            <span id="org-hint" class="muted org-hint">Click a field to add it. A slash / makes a subfolder.</span>
+          </section>
+          <section class="org-step">
+            <strong>How</strong>
+            <ui-radio-group id="org-mode" aria-label="Copy or move" value="copy">
+              <label class="row"><ui-radio value="copy"><ui-radio-indicator></ui-radio-indicator></ui-radio><span>Copy <span class="muted">· the source folder stays as it is</span></span></label>
+              <label class="row"><ui-radio value="move"><ui-radio-indicator></ui-radio-indicator></ui-radio><span>Move <span class="muted">· the tracks leave the source folder</span></span></label>
+            </ui-radio-group>
+          </section>
+          <section class="org-step">
+            <strong>Preview</strong>
+            <p id="org-status" class="muted org-status" role="status"></p>
+            <div id="org-tree" class="org-tree"></div>
+            <ul id="org-notes" class="org-notes"></ul>
+          </section>
+          <div class="actions">
+            <ui-dialog-close><button type="button">Cancel</button></ui-dialog-close>
+            <ui-button disabled><button id="org-go" type="button" data-variant="solid">Copy</button></ui-button>
+          </div>
+        </ui-dialog-content>
+      </ui-dialog>
+      <ui-alert-dialog id="confirm">
+        <ui-alert-dialog-backdrop hidden></ui-alert-dialog-backdrop>
+        <ui-alert-dialog-content hidden class="rules-content">
+          <ui-alert-dialog-title>Write the changes to the files?</ui-alert-dialog-title>
+          <ui-alert-dialog-description id="confirm-desc"></ui-alert-dialog-description>
+          <p id="confirm-rename" hidden></p>
+          <p id="backup-on" class="muted">A copy of the originals goes to <code class="backup-path"></code>.</p>
+          <p id="backup-off" class="muted" hidden>Backup off: no copy of the originals, and after writing ⌘Z cannot put them back. Turn it on again in Settings → File.</p>
+          <div class="actions">
+            <ui-alert-dialog-close><button type="button">Cancel</button></ui-alert-dialog-close>
+            <ui-alert-dialog-close value="ok"><button id="confirm-ok" type="button" data-variant="solid">Write to files</button></ui-alert-dialog-close>
+          </div>
+        </ui-alert-dialog-content>
+      </ui-alert-dialog>
+    </span>
+   </div>
+  </header>
+
+  <main>
+   <ui-resizable id="split" auto-save-id="cratefreak-split">
+    <ui-resizable-panel class="list" id="list-panel" default-size="58" min-size="340px">
+      <div class="filters">
+        <ui-tooltip-trigger for="tip" payload="Search artist, title, file (⌘F)"><ui-button class="q-open"><button id="q-open" type="button" aria-label="Search"><i data-icon="search"></i></button></ui-button></ui-tooltip-trigger>
+        <ui-input class="q-field"><input id="q" type="search" placeholder="Search artist, title, file…" aria-label="Search" /></ui-input>
+        <ui-segmented-control id="filter" default-value="all" aria-label="Filter">
+          <ui-segmented-control-indicator></ui-segmented-control-indicator>
+          <ui-segmented-control-item value="all" id="filter-all">All</ui-segmented-control-item>
+          <ui-segmented-control-item value="todo" id="filter-todo">To optimize</ui-segmented-control-item>
+          <ui-segmented-control-item value="clean" id="filter-clean">Optimized</ui-segmented-control-item>
+          <ui-segmented-control-item value="dup" id="filter-dup" hidden>Duplicates</ui-segmented-control-item>
+        </ui-segmented-control>
+        <ui-menu id="cols-menu">
+          <ui-tooltip-trigger for="tip" payload="Columns to show"><ui-menu-trigger><button id="cols-open" type="button" aria-label="Columns to show"><i data-icon="columns-3-cog"></i></button></ui-menu-trigger></ui-tooltip-trigger>
+          <ui-menu-content id="cols-list" align="end">
+            <ui-menu-group-label>Columns to show</ui-menu-group-label>
+          </ui-menu-content>
+        </ui-menu>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr id="head-row">
+              <th class="c-sel"><ui-checkbox id="sel-all" aria-label="Select all"><ui-checkbox-indicator aria-hidden="true"></ui-checkbox-indicator></ui-checkbox></th>
+              <th class="c-art"></th>
+              <th class="c-fix" data-sort="fix">Optimization</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <div id="empty" class="empty">
+          <p>Choose a folder to start. No file is changed until you press “Apply”.</p>
+          <p id="empty-drop" hidden>You can also drag a folder here.</p>
+        </div>
+      </div>
+    </ui-resizable-panel>
+    <ui-resizable-handle id="split-handle" aria-label="Resize list and sheet"></ui-resizable-handle>
+    <ui-resizable-panel class="detail" id="detail" default-size="42" min-size="420px">
+      <div id="panel-empty" class="panel-empty">
+        <h2 id="pe-title">No track selected</h2>
+        <p id="pe-text" class="muted"></p>
+        <div class="row wrap btn-group" id="pe-actions">
+          <ui-button><button id="pe-todo" type="button" data-variant="solid">Select the tracks to optimize</button></ui-button>
+          <ui-button><button id="pe-all" type="button">Select all</button></ui-button>
+        </div>
+      </div>
+      <div id="panel-body" hidden>
+      <div class="covers">
+        <figure id="cov-cur-fig"><img id="cov-cur" alt="" /><div id="mosaic" class="mosaic" hidden></div><figcaption id="cov-cur-cap">Current</figcaption></figure>
+        <figure id="cov-new-fig" hidden><img id="cov-new" alt="" /><figcaption id="cov-new-cap">New</figcaption></figure>
+        <div class="meta">
+          <h2 id="d-title"></h2>
+          <p id="d-file" class="muted mono"></p>
+          <div class="info-row">
+            <p id="d-info" class="muted" hidden></p>
+            <ui-popover id="store-pop" hidden>
+              <ui-popover-trigger><button id="store-open" type="button" class="store-chip"><i data-icon="info"></i><span id="store-chip-text">Store data</span></button></ui-popover-trigger>
+              <ui-popover-content side="bottom" align="start" class="store-pop">
+                <ui-popover-title id="store-pop-title"></ui-popover-title>
+                <ui-popover-description id="d-store" class="store-line"></ui-popover-description>
+                <div id="store-pop-actions" class="row wrap"></div>
+              </ui-popover-content>
+            </ui-popover>
+          </div>
+          <div id="player" class="player" hidden>
+            <ui-tooltip-trigger for="tip" payload="Play (space bar)"><ui-button><button id="play" type="button" aria-label="Play (space bar)"><i data-icon="play"></i></button></ui-button></ui-tooltip-trigger>
+            <!-- waveform: also the seek bar -->
+            <div id="wave" class="wave" role="slider" tabindex="0" aria-label="Position in the track" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">
+              <canvas id="wave-canvas" aria-hidden="true"></canvas>
+              <div id="wave-played" class="wave-played"></div>
+              <div id="wave-cursor" class="wave-cursor"></div>
+            </div>
+            <span id="ptime" class="ptime mono">0:00</span>
+          </div>
+          <div class="section-actions track-actions">
+            <ui-menu id="fill-menu">
+              <ui-menu-trigger><button id="fill-open" type="button">Update data from…<i data-icon="chevron-down"></i></button></ui-menu-trigger>
+              <ui-menu-content id="fill-list" align="start">
+                <!-- the source is chosen here, each time: Beatport brings data and cover -->
+                <ui-menu-group>
+                  <ui-menu-group-label id="fill-online-label">Online</ui-menu-group-label>
+                  <ui-menu-item data-source="beatport"><span class="mi-text">Beatport<small class="muted">data and cover</small></span></ui-menu-item>
+                  <ui-menu-item data-source="apple"><span class="mi-text">Apple Music<small class="muted">album, genre, year</small></span></ui-menu-item>
+                  <ui-menu-item data-source="deezer"><span class="mi-text">Deezer<small class="muted">label, ISRC, BPM</small></span></ui-menu-item>
+                  <ui-menu-item id="recognize"><span class="mi-text">Recognize by sound<small class="muted">AcoustID</small></span></ui-menu-item>
+                </ui-menu-group>
+                <ui-menu-separator></ui-menu-separator>
+                <ui-menu-group>
+                  <ui-menu-group-label>Offline</ui-menu-group-label>
+                  <ui-menu-item id="fill-name"><span class="mi-text">From the file name</span></ui-menu-item>
+                </ui-menu-group>
+              </ui-menu-content>
+            </ui-menu>
+            <ui-tooltip-trigger for="tip" payload="Removes your changes, Freaky's, the store data and the chosen cover: only the automatic optimizations stay" hidden><ui-button><button id="reset" type="button"><i data-icon="rotate-ccw"></i><span id="reset-text">Reset track</span></button></ui-button></ui-tooltip-trigger>
+          </div>
+        </div>
+      </div>
+      <div id="dup-box" class="dup-box" hidden></div>
+      <!-- "Optimization": status only, double check or number of pending changes -->
+      <div class="section-head">
+        <h3 class="section-title">Optimization</h3>
+        <p id="sheet-hint" class="sheet-hint"></p>
+      </div>
+      <!-- one sheet: every field shows the value it will have after Apply; one click and you change it -->
+      <div id="sheet" class="sheet">
+        <section class="cat" id="s-cover">
+          <div class="cat-head"><h3>Cover</h3></div>
+          <div id="cover-rows" class="rows"></div>
+          <div id="cover-tools" class="cover-tools" hidden>
+            <div class="cover-tools-head">
+              <p id="cover-scope" class="muted"></p>
+              <button id="cover-tools-close" type="button" class="icon-btn" aria-label="Close" title="Close (Esc)"><i data-icon="x"></i></button>
+            </div>
+            <!-- the search is always for the selected track: artist and title are not typed here -->
+            <input id="s-artist" type="hidden" /><input id="s-title" type="hidden" />
+            <div class="pick btn-group">
+              <ui-button><button type="button" data-pick="Beatport">Beatport</button></ui-button>
+              <ui-button><button type="button" data-pick="Traxsource">Traxsource</button></ui-button>
+              <ui-button><button type="button" data-pick="Bandcamp">Bandcamp</button></ui-button>
+              <ui-button><button type="button" data-pick="Juno">Juno</button></ui-button>
+            </div>
+
+            <details class="auto">
+              <summary>Automatic search (only where the site allows it)</summary>
+              <div class="row wrap">
+                <ui-checkbox-group id="srcs" default-value="Beatport,Traxsource,Bandcamp,Juno" aria-label="Sites">
+                  <label class="row"><ui-checkbox value="Beatport"><ui-checkbox-indicator aria-hidden="true"></ui-checkbox-indicator></ui-checkbox>Beatport</label>
+                  <label class="row"><ui-checkbox value="Traxsource"><ui-checkbox-indicator aria-hidden="true"></ui-checkbox-indicator></ui-checkbox>Traxsource</label>
+                  <label class="row"><ui-checkbox value="Bandcamp"><ui-checkbox-indicator aria-hidden="true"></ui-checkbox-indicator></ui-checkbox>Bandcamp</label>
+                  <label class="row"><ui-checkbox value="Juno"><ui-checkbox-indicator aria-hidden="true"></ui-checkbox-indicator></ui-checkbox>Juno</label>
+                </ui-checkbox-group>
+                <label class="row"><ui-checkbox id="take-meta"><ui-checkbox-indicator aria-hidden="true"></ui-checkbox-indicator></ui-checkbox>Also take the track data (empty fields only)</label>
+                <ui-button><button id="search" type="button">Search automatically</button></ui-button>
+              </div>
+            <p id="s-status" class="muted"></p>
+            <div id="open-links" class="row wrap" hidden></div>
+            <div id="results" class="results"></div>
+            </details>
+            <div class="manual">
+              <p class="muted">Already have the image? Paste its address or drag it here.</p>
+              <div class="search">
+                <ui-input><input id="img-url" placeholder="https://…jpg" aria-label="Image address" /></ui-input>
+                <ui-button disabled><button id="img-url-use" type="button">Use this image</button></ui-button>
+              </div>
+              <label id="drop" class="drop">
+                <input id="img-file" type="file" accept="image/*" hidden />
+                <i data-icon="image-up"></i>
+                Drag an image here, or click to choose one
+              </label>
+            </div>
+            <div class="row wrap">
+              <ui-button><button id="cover-remove" type="button"><i data-icon="image-off"></i>Remove the cover</button></ui-button>
+            </div>
+          </div>
+        </section>
+        <section class="cat" id="s-meta">
+          <div class="cat-head">
+            <h3>Metadata</h3>
+          </div>
+            <details id="from-name" class="from-name" hidden>
+              <summary>Fill the tags by reading the file name</summary>
+              <p class="muted" id="parse-fields">For files with empty tags but a tidy name, e.g. “03 - Artist - Title.mp3”: choose how the name is made and the fields go into the tags. It is the opposite of Settings → File name, which renames the file from the tags. Fields: {fields}.</p>
+              <div class="row wrap presets" id="name-presets">
+                <ui-button><button type="button" data-tpl="{artist} - {title}">Artist - Title</button></ui-button>
+                <ui-button><button type="button" data-tpl="{track} - {artist} - {title}">Track - Artist - Title</button></ui-button>
+                <ui-button><button type="button" data-tpl="{track}. {artist} - {title}">Track. Artist - Title</button></ui-button>
+                <ui-button><button type="button" data-tpl="{artist} - {album} - {track} - {title}">Artist - Album - Track - Title</button></ui-button>
+              </div>
+              <div class="search">
+                <ui-input><input id="tpl" placeholder="{track} - {artist} - {title}" aria-label="File name template" /></ui-input>
+                <ui-button disabled><button id="tpl-use" type="button">Put in the tags</button></ui-button>
+              </div>
+              <div id="tpl-preview" class="tpl-preview muted"></div>
+            </details>
+          <div id="meta-rows" class="rows"></div>
+        </section>
+        <section class="cat" id="s-tag">
+          <div class="cat-head"><h3>ID tag and clean-up</h3></div>
+          <div id="tag-rows" class="rows"></div>
+        </section>
+        <section class="cat" id="s-file">
+          <div class="cat-head"><h3>File name</h3></div>
+          <div id="file-rows" class="rows"></div>
+        </section>
+        <details class="cat raw" id="s-raw">
+          <summary><h3 id="raw-title">Other fields</h3><i data-icon="chevron-down" class="chev"></i></summary>
+          <p class="muted">Non-standard fields of the file. Click a text value to change it, the eraser to empty it; struck-through ones are removed by the clean-up. DJ software cue points and beatgrids stay until you empty them yourself.</p>
+          <div id="extras" class="rows"></div>
+        </details>
+      </div>
+      </div>
+    </ui-resizable-panel>
+   </ui-resizable>
+  </main>
+
+  <audio id="audio" preload="metadata" hidden></audio>
+
+  <ui-dialog id="progress" dismissible="false">
+    <ui-dialog-backdrop hidden></ui-dialog-backdrop>
+    <ui-dialog-content hidden>
+      <div class="prog-head">
+        <span id="prog-mark" class="prog-mark"><span id="prog-disc" class="disc"></span><i data-icon="triangle-alert"></i></span>
+        <ui-dialog-title id="prog-title" aria-live="polite">Writing the changes…</ui-dialog-title>
+        <ui-dialog-description id="prog-desc"></ui-dialog-description>
+      </div>
+      <ui-progress id="prog" value="0" max="100" aria-label="Progress">
+        <ui-progress-track><ui-progress-indicator></ui-progress-indicator></ui-progress-track>
+      </ui-progress>
+      <ul id="prog-errors" class="errors"></ul>
+      <div class="actions">
+        <ui-dialog-close><button id="prog-undo" type="button" hidden>Undo</button></ui-dialog-close>
+        <ui-dialog-close><button id="prog-close" type="button" data-variant="solid" disabled>Close</button></ui-dialog-close>
+      </div>
+    </ui-dialog-content>
+  </ui-dialog>
+
+  <!-- the introduction of the first start (onboarding.js): it covers the window until it is over -->
+  <div id="onboarding" class="ob" hidden></div>
+
+  <!-- What's new: a small card on the first start after an update. Every version is in Settings → Changelog -->
+  <section id="news" class="news" aria-labelledby="news-title" hidden>
+    <div class="news-head">
+      <strong id="news-title"></strong>
+      <button id="news-close" type="button" class="icon-btn" aria-label="Close" title="Close"><i data-icon="x"></i></button>
+    </div>
+    <ul id="news-list"></ul>
+    <ui-button><button id="news-tour" type="button">Take the tour</button></ui-button>
+  </section>
+
+  <!-- Bottom centre, in a floating frosted bar: the summary and Apply (on the selection).
+       Shown only when needed: a search in progress or changes to apply -->
+  <div class="dock" id="dock">
+    <div id="status" class="status" role="status" aria-live="polite" hidden></div>
+    <div id="dock-job" class="dock-job" hidden>
+      <span id="dock-job-label" class="dock-job-label"></span>
+      <ui-progress id="dock-prog" value="0" max="100" aria-label="Search progress">
+        <ui-progress-track><ui-progress-indicator></ui-progress-indicator></ui-progress-track>
+      </ui-progress>
+    </div>
+    <ui-popover id="freaky-pop">
+          <ui-tooltip-trigger for="tip" payload="Freaky: edit the tags by writing what you want"><ui-popover-trigger><button id="freaky-open" type="button" class="freaky-open" aria-label="Freaky"><i data-icon="sparkles"></i></button></ui-popover-trigger></ui-tooltip-trigger>
+          <ui-popover-content side="top" align="end" class="freaky-pop">
+            <ui-popover-description id="freaky-scope" class="freaky-scope"></ui-popover-description>
+            <form id="freaky-form" class="freaky-form" autocomplete="off">
+              <ui-input><input id="freaky-text" aria-label="What do you want to do" placeholder="E.g. remove the year and the bpm" spellcheck="false" /></ui-input>
+              <ui-tooltip-trigger for="tip" payload="Prepare"><ui-button><button id="freaky-send" type="submit" data-variant="solid" aria-label="Prepare"><i data-icon="arrow-up"></i></button></ui-button></ui-tooltip-trigger>
+            </form>
+            <p id="freaky-reply" class="freaky-reply" role="status" hidden></p>
+            <div class="freaky-examples" id="freaky-examples">
+              <button type="button" class="chip">remove the year and the bpm</button>
+              <button type="button" class="chip">clear the comment on all tracks</button>
+              <button type="button" class="chip">set genre to Techno</button>
+            </div>
+          </ui-popover-content>
+        </ui-popover>
+    <div id="apply-slot" class="dock-slot"><div>
+      <ui-button disabled><button id="apply" type="button" data-variant="solid" class="apply-big">Apply</button></ui-button>
+    </div></div>
+  </div>
+
+  <!-- one tooltip for every button: each trigger carries its text in `payload` (setTip in app.js).
+       The trigger goes around the button's own wrapper, so the button keeps its role and data-slot.
+       Not on the × that close something: Esc would close the tooltip first -->
+  <ui-tooltip id="tip"><ui-tooltip-content id="tip-text" side="bottom"></ui-tooltip-content></ui-tooltip>
+
+  <ui-toast-region side="bottom" align="center">
+    <template>
+      <ui-toast>
+        <ui-toast-title></ui-toast-title>
+        <ui-toast-description></ui-toast-description>
+        <ui-toast-action><button type="button"></button></ui-toast-action>
+        <ui-toast-close></ui-toast-close>
+      </ui-toast>
+    </template>
+  </ui-toast-region>
+</body>
+</html>

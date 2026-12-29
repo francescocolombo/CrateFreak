@@ -1,0 +1,182 @@
+# Builds CrateFreak.app for Apple Silicon only (Intel dropped from 0.5.0) when a version tag is pushed
+# (e.g. v0.2.0) and publishes it in the releases of this repository, where the
+# installed apps look for updates.
+name: Release app
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version (e.g. 0.2.0)"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Tests run on Linux: cheaper than macOS minutes and ffmpeg installs in seconds.
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install mutagen Pillow requests beautifulsoup4 pytest
+          python -m pytest -q tests
+
+  # Apple silicon runners can be scarce: when the icon and Freaky's helper have not changed since the
+  # latest release, they are taken from its app and the job below, with its wait for a Mac, is skipped.
+  reuse:
+    runs-on: ubuntu-latest
+    outputs:
+      found: ${{ steps.reuse.outputs.found }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Look in the latest release
+        id: reuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if packaging/reuse_icon.sh icon; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/cache/save@v4
+        if: steps.reuse.outputs.found == 'true'
+        with:
+          key: icon-${{ github.run_id }}
+          path: icon
+
+  # The layered icon (light, dark, tinted) is compiled by Xcode 26's actool, on a macOS 26 runner.
+  icon:
+    needs: reuse
+    # also when "reuse" failed: compiling is always the way out
+    if: ${{ !cancelled() && needs.reuse.outputs.found != 'true' }}
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile the icon
+        run: packaging/compile_icon.sh icon
+      # Files go from job to job through the cache: artifacts are kept for 90 days
+      # and filled the account's storage, which stopped the release.
+      - uses: actions/cache/save@v4
+        with:
+          key: icon-${{ github.run_id }}
+          path: icon
+
+  build:
+    needs: [test, reuse, icon]
+    # a skipped "icon" would skip this job too, without a condition of its own
+    if: >-
+      ${{ !cancelled() && needs.test.result == 'success' &&
+      (needs.reuse.outputs.found == 'true' || needs.icon.result == 'success') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15          # Apple Silicon only: Intel dropped in 0.5.0
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        id: v
+        run: |
+          V="${{ github.event.inputs.version }}"
+          [ -z "$V" ] && V="${GITHUB_REF_NAME#v}"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "__version__ = \"$V\"" > cratefreak/_version.py
+          # the What's new window shows cratefreak/changelog.py: no entry, no release
+          python3 -c "import sys; from cratefreak import changelog; sys.exit(0 if changelog.has('$V') else 'Version $V is missing from cratefreak/changelog.py (its release notes)')"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: pip install -r requirements.txt pyinstaller
+
+      - name: fpcalc (Chromaprint) for "Riconosci brano"
+        run: |
+          curl -sSL -o fpcalc.tgz https://github.com/acoustid/chromaprint/releases/download/v1.5.1/chromaprint-fpcalc-1.5.1-macos-universal.tar.gz
+          echo "d4d8faff4b5f7c558d9be053da47804f9501eaa6c2f87906a9f040f38d61c860  fpcalc.tgz" | shasum -a 256 -c -
+          mkdir -p packaging/bin
+          tar xzf fpcalc.tgz --strip-components=1 -C packaging/bin
+          chmod +x packaging/bin/fpcalc
+          packaging/bin/fpcalc -version
+
+      - uses: actions/cache/restore@v4
+        with:
+          key: icon-${{ github.run_id }}
+          path: icon
+          fail-on-cache-miss: true
+
+      - name: Build CrateFreak.app
+        env:
+          CRATEFREAK_VERSION: ${{ steps.v.outputs.version }}
+          CRATEFREAK_ICNS: ${{ github.workspace }}/icon/CrateFreak.icns
+        run: |
+          mkdir -p packaging/bin && cp icon/freaky packaging/bin/freaky && chmod +x packaging/bin/freaky
+          python tools/licenses.py > cratefreak/licenses.txt
+          pyinstaller packaging/CrateFreak.spec --noconfirm
+          # macOS 26 reads the layered icon from Assets.car (CFBundleIconName); older ones the .icns
+          cp icon/Assets.car "dist/CrateFreak.app/Contents/Resources/Assets.car"
+          codesign --force --deep --sign - "dist/CrateFreak.app"
+          # the packaged app must read a large folder without starting itself again
+          python packaging/smoke_test.py dist/CrateFreak.app/Contents/MacOS/CrateFreak
+          ditto -c -k --sequesterRsrc --keepParent "dist/CrateFreak.app" "CrateFreak-mac-${{ matrix.arch }}.zip"
+          # same zip under the old name: apps up to 0.1.14 (Music Manager) look for it to update
+          cp "CrateFreak-mac-${{ matrix.arch }}.zip" "MusicManager-mac-${{ matrix.arch }}.zip"
+
+      - uses: actions/cache/save@v4
+        with:
+          key: app-${{ matrix.arch }}-${{ github.run_id }}
+          path: |
+            CrateFreak-mac-${{ matrix.arch }}.zip
+            MusicManager-mac-${{ matrix.arch }}.zip
+
+  publish:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}     # as above: "icon" may be skipped
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write          # the release and its tag
+    steps:
+      # First, because it empties the folder: the release page text comes from the changelog.
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          key: app-arm64-${{ github.run_id }}
+          path: |
+            CrateFreak-mac-arm64.zip
+            MusicManager-mac-arm64.zip
+          fail-on-cache-miss: true
+      - name: Version
+        id: v
+        run: |
+          V="${{ github.event.inputs.version }}"
+          [ -z "$V" ] && V="${GITHUB_REF_NAME#v}"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${{ steps.v.outputs.version }}"
+          # Remove drafts left by a failed attempt for the same version.
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+                      --jq ".[] | select(.draft and .tag_name == \"v$V\") | .id"); do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
+          done
+          python3 tools/release_notes.py "$V" > release-notes.md
+          # The tag goes on the commit the app was built from: the GPL asks for the source of each version.
+          gh release create "v${{ steps.v.outputs.version }}" \
+            --target "$GITHUB_SHA" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "cratefreak ${{ steps.v.outputs.version }}" \
+            --notes-file release-notes.md \
+            CrateFreak-mac-arm64.zip MusicManager-mac-arm64.zip
