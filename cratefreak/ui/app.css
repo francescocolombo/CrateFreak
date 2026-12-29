@@ -403,6 +403,11 @@ thead th.c-fix { background: color-mix(in oklch, var(--ui-muted) 75%, var(--ui-b
 .about-brand .brand-svg { height: 48px; width: auto; display: block; overflow: visible; }
 .about-brand p { margin: 0; font-size: 1.15em; font-weight: 500; letter-spacing: -0.01em; }
 .about-links { display: flex; flex-wrap: wrap; gap: calc(var(--ui-spacing) * 2); margin-top: calc(var(--ui-spacing) * 2); }
+/* the picture rises from the bottom edge of the window, which cuts it */
+.friend-name { all: unset; cursor: pointer; border-radius: 3px; }
+.friend-name:focus-visible { outline: 2px solid var(--ui-ring); outline-offset: 2px; }
+.friend { position: absolute; right: calc(var(--ui-spacing) * 8); bottom: -5%; height: 52%; width: auto; max-width: none;
+  transform-origin: 50% 100%; pointer-events: none; }
 #licenses { max-height: 280px; overflow: auto; white-space: pre-wrap; font-size: 0.8em; color: var(--ui-muted-foreground); }
 #news-tab { display: flex; flex-direction: column; gap: calc(var(--ui-spacing) * 4); }
 .pattern { display: grid; gap: calc(var(--ui-spacing) * 1.5); margin-top: calc(var(--ui-spacing) * 2); }

@@ -19,6 +19,9 @@ UI = ("Interface and user experience improvements.",
       "Miglioramenti all'interfaccia e all'esperienza utente.")
 
 CHANGES: list[tuple[str, list[tuple[str, str]]]] = [
+    ("0.6.13", [
+        UI,
+    ]),
     ("0.6.12", [
         ("Fixed: with many tracks open, a setting just changed, such as the backup, looked as before for a few "
          "seconds and the next Apply ignored it.",

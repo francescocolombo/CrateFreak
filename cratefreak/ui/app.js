@@ -3,6 +3,7 @@ import { icon, renderIcons } from "./icons.js"
 import { T, Tn, collator, lang, languages, translatePage } from "./i18n.js"
 import { animateDisc, animateLogo } from "./logo.js"
 import { startOnboarding } from "./onboarding.js"
+import { befriend } from "./friend.js"
 
 // Asked before the page shows: the first start opens on the introduction, not on an empty list
 const firstStart = await fetch("/api/intro").then((r) => r.json()).then((r) => r.show).catch(() => false)
@@ -34,6 +35,7 @@ for (const [type, by] of [["keydown", "keyboard"], ["pointerdown", "pointer"]]) 
 }
 // Smooth scrolling only without "Reduce motion"
 const calm = matchMedia("(prefers-reduced-motion: reduce)")
+befriend($("thanks"), () => calm.matches || document.documentElement.dataset.input === "keyboard")
 // The record alone, in the window that writes the files (Apply, Organize): it turns until the work is
 // done, then smiles at once. With errors nobody smiles: a warning takes its place.
 const disc = animateDisc($("prog-disc"), 44, () => calm.matches)
