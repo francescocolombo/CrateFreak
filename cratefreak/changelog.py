@@ -19,6 +19,10 @@ UI = ("Interface and user experience improvements.",
       "Miglioramenti all'interfaccia e all'esperienza utente.")
 
 CHANGES: list[tuple[str, list[tuple[str, str]]]] = [
+    ("0.6.14", [
+        ("Introduction: smoother from one step to the next, and each step shows more clearly what the app does.",
+         "Introduzione: più fluida da un passaggio all'altro, e ogni passaggio mostra meglio cosa fa l'app."),
+    ]),
     ("0.6.13", [
         ("Faster on big folders: the preview updates much sooner when the same names are written in different ways, "
          "and reading the folder again opens only the files that changed.",

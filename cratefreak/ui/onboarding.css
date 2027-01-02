@@ -48,11 +48,11 @@
 .ob-text p { margin: 0 0 12px; font-size: 1.0625rem; line-height: 1.55; text-wrap: pretty; }
 .ob-text .ob-note { font-size: 0.9375rem; }
 .ob-text article > * { transition: opacity 420ms ease, transform 520ms var(--cf-ease-out); transition-delay: calc(var(--wait) + var(--n, 0ms));
-  @starting-style { opacity: 0; transform: translateY(14px); } }
+  @starting-style { opacity: 0; transform: translateX(calc(var(--way, 1) * 20px)); } }   /* from the side you are going to */
 .ob-text article > :nth-child(2) { --n: 60ms; }
 .ob-text article > :nth-child(3) { --n: 120ms; }
 .ob-text article > :nth-child(4) { --n: 180ms; }
-.ob-text article.out { opacity: 0; transition: opacity 140ms ease; }
+.ob-text article.out { opacity: 0; transform: translateX(calc(var(--way, 1) * -10px)); transition: opacity 140ms ease, transform 200ms ease; }
 .ob-news { display: block; margin-top: 20px; }
 .ob .ob-news [data-slot="collapsible-trigger"] { display: inline-flex; align-items: center; gap: 6px; width: auto; padding: 6px 0; border: 0; background: none; box-shadow: none;
   font: inherit; font-size: 0.9375rem; color: var(--ui-muted-foreground); cursor: pointer; }
@@ -67,34 +67,43 @@
 .ob-back { transform: rotate(-90deg); width: 18px; height: 18px; }
 .ob-next span + span, .ob[data-scene="6"] .ob-next span:first-child { display: none; }
 .ob[data-scene="6"] .ob-next span + span { display: inline; }
-.ob-dots { display: flex; margin: 0 auto 0 4px; padding: 0; list-style: none; }
-.ob-dots button { display: grid; place-items: center; width: 20px; height: 32px; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 8px; }
-.ob-dots button::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ui-input); transform: scale(0.75);
-  transition: transform 220ms var(--cf-ease-out), background 220ms ease; }
-.ob-dots [aria-current]::before { background: var(--freak-orange); transform: scale(1.25); }
+.ob-dots { --dot: 20px; position: relative; display: flex; margin: 0 auto 0 4px; padding: 0; list-style: none; }
+.ob-dots button { display: grid; place-items: center; width: var(--dot); height: 32px; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 8px; }
+.ob-dots button::before, .ob-dots::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ui-input); transition: background 200ms ease; }
+.ob-dots button:hover::before { background: var(--ui-muted-foreground); }
+.ob-dots::after { position: absolute; top: 11px; left: calc(var(--dot) / 2 - 5px); width: 10px; height: 10px; background: var(--freak-orange); pointer-events: none;
+  transform: translateX(calc(var(--step) * var(--dot))); transition: transform 360ms var(--cf-ease-out); }
 .ob-dots button:focus-visible { outline: 2px solid var(--ui-ring); }
 
 /* stage */
 .ob-stage { position: absolute; inset: var(--ob-top) var(--ob-gap) var(--ob-bottom) var(--ob-left); display: grid; place-items: center; }
 .ob-set { position: relative; flex: none; width: 540px; height: 500px; margin: -1000px; font-size: 14px; line-height: 1.35; }
-.ob-card { position: absolute; inset: 20px; overflow: hidden; border-radius: 20px; background: var(--cf-raised);
+.ob-card { position: absolute; inset: 20px; isolation: isolate; overflow: hidden; border-radius: 20px; background: var(--cf-raised);
   box-shadow: 0 30px 60px -24px rgb(80 25 0 / 0.6), 0 4px 14px -4px rgb(80 25 0 / 0.3);
   transition: opacity 300ms ease, transform 600ms var(--cf-ease-out); }
 .ob:is([data-scene="0"], [data-scene="6"], .closed) .ob-card { opacity: 0; transform: translateY(16px) scale(0.97); }
-.ob:is([data-scene="0"], [data-scene="6"], .closed) .ob-card { transition-duration: 200ms, 300ms; }
+.ob:is([data-scene="0"], .closed) .ob-card { transition-duration: 200ms, 300ms; }
+.ob[data-scene="6"] .ob-card { transition: opacity 240ms ease 300ms, transform 300ms ease 300ms; }
 .ob-head { position: absolute; inset: 0 0 auto; height: 52px; display: flex; align-items: center; gap: 8px; padding-inline: 20px; border-bottom: 1px solid var(--ui-border); }
 .ob-head .icon { width: 18px; height: 18px; color: var(--cf-link); }
 
 .ob-row { position: absolute; inset: 0 0 auto; height: 68px; display: flex; align-items: center; gap: 14px; padding-inline: 20px; border-bottom: 1px solid var(--ui-border);
-  background: var(--cf-raised); transition: transform 560ms var(--cf-ease-in-out), opacity 260ms ease 120ms, background 260ms ease; }
+  background: var(--cf-raised); transition: transform 520ms var(--cf-ease-in-out), opacity 220ms ease 120ms, background 260ms ease, border-color 260ms ease; }
 .ob-row.gone { opacity: 0; pointer-events: none; transition-delay: 0ms; }
 .ob-row.hero { z-index: 1; }
 .ob:is([data-scene="2"], [data-scene="3"]) .ob-row.hero { background: color-mix(in srgb, var(--freak-orange) 14%, var(--cf-raised)); }
-.ob.closed .ob-row { opacity: 0; transform: translateY(210px) scale(0.6) !important; transition: none; }
-.ob:not(.closed)[data-scene="1"] .ob-row { transition-delay: calc(var(--d, 0) * 1ms); }
-.ob-row[data-i="1"] { --d: 50; } .ob-row[data-i="2"] { --d: 100; } .ob-row[data-i="3"] { --d: 150; } .ob-row[data-i="4"] { --d: 200; }
+.ob-row.busy { background: color-mix(in srgb, var(--freak-orange) 14%, var(--cf-raised)); }
+/* out of the folder, and back into it: only the covers travel, the names come when they are in place */
+.ob[data-scene="1"] .ob-row { --late: calc(var(--d, 0) * 50ms);
+  transition: transform 620ms var(--cf-ease-out) var(--late), opacity 260ms ease var(--late), background 200ms ease 640ms, border-color 200ms ease 640ms; }
+.ob.packed .ob-row { background: transparent; border-color: transparent; transition: transform 420ms var(--cf-ease-in-out), background 120ms ease, border-color 120ms ease; transition-delay: 0ms; }
+.ob.packed .ob-thumb { transform: scale(0.72); }
+.ob-names, .ob-count { transition: opacity 260ms ease; }
+.ob[data-scene="1"] .ob-names { transition-delay: calc(var(--d, 0) * 50ms + 240ms); }
+.ob.packed :is(.ob-names, .ob-count), .ob-row.moving .ob-names { opacity: 0; transition: opacity 110ms ease; transition-delay: 0ms; }
 .ob :is(.ob-thumb, .ob-cover) { position: relative; flex: none; display: block; }
 .ob-thumb { width: 44px; height: 44px; }
+.ob-thumb .nocover { border-color: var(--ui-input); }   /* the missing cover is what the third scene is about */
 .ob :is(.ob-thumb, .ob-cover) > * { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 8px; object-fit: cover; }
 .ob-row.hero img, .ob-cover img { opacity: 0; transform: scale(0.94); transition: opacity 350ms ease, transform 500ms var(--cf-ease-out); }
 .ob.found :is(.ob-row.hero, .ob-cover) img { opacity: 1; transform: none; }
@@ -102,28 +111,33 @@
 .ob-names :is(b, small) { display: grid; font-weight: 500; }
 .ob-names small { font-size: 13px; font-weight: 400; }
 .ob-names :is(b, small) > span { grid-area: 1 / 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: opacity 220ms ease; }
-.ob-names .now, .ob.applied .ob-names .was { opacity: 0; }
-.ob.applied .ob-names .now { opacity: 1; }
+.ob-names .now, .ob-row.done .ob-names .was { opacity: 0; }
+.ob-row.done .ob-names .now { opacity: 1; }
 .ob-count { display: grid; place-items: center; width: 28px; }
 .ob-count > * { grid-area: 1 / 1; transition: opacity 180ms ease, transform 320ms var(--cf-ease-out); }
 .ob-count .badge { min-width: 24px; height: 24px; font-size: 13px; }
 .ob-count .ok { width: 20px; height: 20px; }
 .ob-count .ok, .ob-row.clean .badge, .ob-row:not(.read) .badge { opacity: 0; transform: scale(0.7); }
-.ob-row.clean.read .ok { opacity: 1; transform: none; transition-delay: calc(var(--d, 0) * 1.5ms); }
-.ob-row.clean .badge { transition-delay: calc(var(--d, 0) * 1.5ms); }
+.ob-row.clean.read .ok { opacity: 1; transform: none; }
+.ob-row.clean .badge { transform: scale(0.7); }
 .ob:is([data-scene="2"], [data-scene="3"]) .ob-count { visibility: hidden; }
 
 /* the fields of the track */
 .ob-fields { position: absolute; inset: 120px 0 auto; }
 .ob-line { display: grid; grid-template-columns: 92px minmax(0, 1fr) 32px; align-items: center; gap: 12px; height: 54px; padding-inline: 20px; border-bottom: 1px solid var(--ui-border);
   opacity: 0; transform: translateY(10px); transition: opacity 140ms ease, transform 200ms ease; }
-.ob[data-scene="2"] .ob-line { opacity: 1; transform: none; transition: opacity 360ms ease, transform 460ms var(--cf-ease-out); transition-delay: calc(420ms + var(--i) * 90ms); }
+.ob[data-scene="2"] .ob-line { opacity: 1; transform: none; transition: opacity 360ms ease, transform 460ms var(--cf-ease-out); transition-delay: calc(200ms + var(--i) * 55ms); }
 .ob-value { display: grid; min-width: 0; }
 .ob-value > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ob-value b { font-weight: 500; color: var(--ui-success); }
-.ob-value s { font-size: 12.5px; color: var(--ui-destructive); }
-.ob-line.kept b { display: none; }
-.ob-line.kept s { font-size: 14px; text-decoration: none; color: var(--ui-foreground); }
+.ob-value b { font-weight: 500; color: var(--ui-success); transition: opacity 260ms ease, transform 360ms var(--cf-ease-out); }
+.ob-value s { position: relative; justify-self: start; max-width: 100%; font-size: 12.5px; text-decoration: none; color: var(--ui-destructive); transform-origin: 0 50%;
+  transition: transform 360ms var(--cf-ease-out), color 200ms ease; }
+.ob-value s::after { content: ""; position: absolute; inset: 52% 0 auto; height: 1px; background: currentColor; transform-origin: 0 50%; transition: transform 280ms var(--cf-ease-out); }
+.ob.cleaning .ob-value s, .ob.cleaning .ob-value s::after { transition-delay: calc(var(--i) * 90ms); }
+.ob.cleaning .ob-value b { transition-delay: calc(var(--i) * 90ms + 100ms); }
+:is(.ob:not(.cleaned) .ob-line, .ob-line.kept) b { opacity: 0; transform: translateY(6px); }
+:is(.ob:not(.cleaned) .ob-line, .ob-line.kept) s { transform: translateY(-9.5px) scale(1.12); color: var(--ui-foreground); }
+:is(.ob:not(.cleaned) .ob-line, .ob-line.kept) s::after { transform: scaleX(0); }
 .ob .ob-line .icon-btn { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ui-muted-foreground); cursor: pointer; }
 .ob .ob-line .icon-btn:hover { background: var(--ui-muted); color: var(--ui-foreground); }
 .ob .ob-line .icon-btn:focus-visible { outline: 2px solid var(--ui-ring); }
@@ -133,8 +147,17 @@
 /* what was missing */
 .ob-missing { position: absolute; inset: 120px 0 68px; display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 24px; align-items: center; padding-inline: 20px;
   opacity: 0; visibility: hidden; transition: opacity 140ms ease, visibility 0s 140ms; }
-.ob[data-scene="3"] .ob-missing { opacity: 1; visibility: visible; transition: opacity 360ms ease 420ms; }
-.ob-cover { width: 216px; height: 216px; }
+.ob[data-scene="3"] .ob-missing { opacity: 1; visibility: visible; transition: opacity 200ms ease 80ms; }
+.ob-cover { width: 216px; height: 216px; border-radius: 14px; overflow: hidden; transform-origin: 0 0; transform: translateY(-84px) scale(0.204); }
+.ob[data-scene="3"] .ob-cover { transform: none; transition: transform 560ms var(--cf-ease-out) 80ms; }
+.ob-cover .nocover { background-color: var(--ui-muted); }
+.ob-cover::after { content: ""; position: absolute; inset: 0; opacity: 0; transform: translateX(-100%);
+  background: linear-gradient(100deg, transparent 20%, color-mix(in srgb, var(--freak-orange) 42%, transparent) 50%, transparent 80%); }
+.ob.searching .ob-cover::after { opacity: 1; animation: ob-look 750ms ease-in-out infinite; }
+@keyframes ob-look { to { transform: translateX(100%); } }
+.ob-found { transition: opacity 260ms ease, transform 420ms var(--cf-ease-out); }
+.ob:not([data-scene="3"]) .ob-found { opacity: 0; transform: translateX(-10px); }
+.ob[data-scene="3"] .ob-found { transition-delay: 220ms; }
 .ob .ob-cover > * { border-radius: 14px; }
 .ob-found { display: grid; }
 .ob-found > div { display: grid; gap: 1px; padding-block: 10px; border-bottom: 1px solid var(--ui-border); }
@@ -152,19 +175,20 @@
 /* Organize: the same rows, smaller, each in its folder */
 .ob-where { display: grid; }
 .ob-where > * { grid-area: 1 / 1; transition: opacity 220ms ease; }
-.ob:not([data-scene="5"]) .ob-where > :last-child, .ob[data-scene="5"] .ob-where > :first-child { opacity: 0; }
+.ob:not([data-scene="5"], [data-scene="6"]) .ob-where > :last-child, .ob:is([data-scene="5"], [data-scene="6"]) .ob-where > :first-child { opacity: 0; }
 .ob-dir { position: absolute; inset-inline: 0; height: 36px; display: flex; align-items: center; gap: 8px; padding-inline: 20px;
   opacity: 0; transform: translateY(6px); transition: opacity 120ms ease, transform 120ms ease; }
 .ob-dir.on { opacity: 1; transform: none; transition: opacity 300ms ease, transform 420ms var(--cf-ease-out); transition-delay: calc(160ms + var(--i) * 60ms); }
 .ob-dir .icon { width: 18px; height: 18px; color: var(--cf-link); }
 .ob-dir b { font-weight: 600; }
 .ob-dir .badge { margin-left: auto; }
-.ob-row .ob-thumb, .ob-names > * { transition: transform 560ms var(--cf-ease-in-out), opacity 200ms ease; }
-.ob[data-scene="5"] .ob-row { background: transparent; border-color: transparent; pointer-events: none; transition-delay: calc(var(--d, 0) * 1ms); }
-.ob[data-scene="5"] .ob-thumb { transform: scale(0.72); }
-.ob[data-scene="5"] .ob-names b { transform: translate(-6px, 10px); }
-.ob[data-scene="5"] .ob-names small { opacity: 0; transform: translateY(-6px); }
-.ob[data-scene="5"] .ob-count { visibility: hidden; }
+.ob-row .ob-thumb, .ob-names > * { transition: transform 520ms var(--cf-ease-in-out), opacity 200ms ease; }
+.ob[data-scene="5"] .ob-row { background: transparent; border-color: transparent; pointer-events: none; transition-delay: calc(var(--d, 0) * 35ms); }
+.ob[data-scene="5"] .ob-thumb { transform: scale(0.72); transition-delay: calc(var(--d, 0) * 35ms); }
+.ob:is([data-scene="5"], [data-scene="6"]) .ob-names b { transform: translate(-6px, 10px); }
+.ob:is([data-scene="5"], [data-scene="6"]) .ob-names small { opacity: 0; transform: translateY(-6px); }
+.ob-row.moving .ob-names > * { transition-duration: 0ms; transition-delay: 110ms; }
+.ob:is([data-scene="5"], [data-scene="6"]) .ob-count { visibility: hidden; }
 
 /* foot of the card: one thing for each scene */
 .ob-foot { position: absolute; inset: auto 0 0; height: 68px; z-index: 2; background: var(--cf-raised); }
@@ -192,35 +216,50 @@
 .ob .ob-undo > * { position: absolute; right: 20px; }
 .ob:is(:not(.applied), .writing) :is(.ob-undo > *, .ob-saved), .ob:is(.applied, .writing) .ob-apply > * { opacity: 0; visibility: hidden; }
 
-/* the window that writes: the record turns, as in the app */
-.ob-writing { position: absolute; z-index: 3; left: 50%; top: 50%; width: 300px; translate: -50% -50%; display: grid; grid-template-columns: auto 1fr; gap: 14px 16px; align-items: center;
-  padding: 22px; border-radius: 22px; background: var(--cf-raised); border: 1px solid var(--ui-border); box-shadow: 0 24px 50px -16px rgb(0 0 0 / 0.5);
-  opacity: 0; visibility: hidden; transform: scale(0.96); transition: opacity 150ms ease, transform 150ms ease, visibility 0s 150ms; }
-.ob.writing .ob-writing { opacity: 1; visibility: visible; transform: none; transition: opacity 220ms ease, transform 220ms var(--cf-ease-out); }
-.ob-writing b { font-weight: 600; font-size: 16px; }
+/* writing: the record turns, as in the app, at the foot of the card so the tracks it changes stay in sight */
+.ob-writing { position: absolute; z-index: 3; inset: auto 0 0; height: 68px; display: grid; grid-template-columns: auto auto 1fr; gap: 14px; align-items: center; padding-inline: 20px;
+  background: var(--cf-raised); opacity: 0; visibility: hidden; transition: opacity 150ms ease, visibility 0s 150ms; }
+.ob.writing .ob-writing { opacity: 1; visibility: visible; transition: opacity 200ms ease; }
+.ob-writing b { font-weight: 600; font-size: 15px; }
 .ob-disc { display: block; line-height: 0; }
-.ob-bar { grid-column: 1 / -1; height: 6px; border-radius: 9px; overflow: hidden; background: color-mix(in srgb, var(--ui-foreground) 12%, transparent); }
+.ob-bar { height: 6px; border-radius: 9px; overflow: hidden; background: color-mix(in srgb, var(--ui-foreground) 12%, transparent); }
 .ob-bar i { display: block; height: 100%; border-radius: 9px; background: var(--freak-orange); transform: translateX(-100%); }
-.ob.writing .ob-bar i { transform: none; transition: transform 1600ms linear 100ms; }
+.ob.writing .ob-bar i { transform: none; transition: transform 1500ms linear 180ms; }
 
-/* the folder, at the start and at the end */
-.ob-folder { position: absolute; left: 50%; top: 50%; width: 220px; margin: -88px 0 0 -110px; overflow: visible; opacity: 0; pointer-events: none;
-  filter: drop-shadow(0 22px 22px rgb(80 25 0 / 0.4)); transform: translate(-221px, -204px) scale(0.1);
-  transition: transform 560ms var(--cf-ease-in-out), opacity 140ms ease 220ms; }
+/* the folder: a hand brings it in, it opens, and at the end it is there again for yours */
+.ob-folder { position: absolute; left: 50%; top: 50%; width: 220px; margin: -88px 0 0 -110px; opacity: 0; pointer-events: none; transform: translate(-221px, -204px) scale(0.1);
+  transition: transform 460ms var(--cf-ease-in-out), opacity 120ms ease 300ms; }
+.ob-folder svg { display: block; overflow: visible; }
+.ob-folder svg:first-child { filter: drop-shadow(0 22px 22px rgb(80 25 0 / 0.4)); }
 .ob-folder .back { fill: #161618; } .ob-folder .sheet { fill: #FAFAFA; } .ob-folder .front { fill: #2C2C31; }
-.ob[data-scene="0"] .ob-folder { transform: translateY(-120px) rotate(-5deg); transition: none; }
-.ob.closed .ob-folder { opacity: 1; transform: none; transition: transform 700ms var(--cf-ease-out) 600ms, opacity 220ms ease 600ms; }
+@media (prefers-color-scheme: dark) { .ob-folder svg:first-child { filter: drop-shadow(0 18px 18px rgb(0 0 0 / 0.45)); } .ob-folder .back { fill: #2F2F35; } .ob-folder .front { fill: #46464E; } }   /* it also stands on the dark card */
+.ob-folder path { transition: transform 300ms var(--cf-ease-out); }
+.ob-folder .front { transform-origin: 50% 100%; } .ob-folder .sheet { transform-origin: 50% 100%; }
+.ob-hand { position: absolute; right: 18px; bottom: 6px; width: 38px; opacity: 0; filter: drop-shadow(0 3px 4px rgb(0 0 0 / 0.35)); transition: opacity 160ms ease, transform 420ms var(--cf-ease-out); }
+.ob-hand path { fill: #000; stroke: #fff; stroke-width: 1.4; stroke-linejoin: round; }
+.ob:is([data-scene="0"], [data-act="away"]) .ob-folder { transform: translate(210px, 190px) rotate(7deg) scale(0.9); transition: none; }
+.ob[data-act="carry"] .ob-folder { opacity: 1; transform: none; transition: transform 800ms cubic-bezier(0.5, 0, 0.15, 1), opacity 200ms ease; }
+.ob[data-act="carry"] .ob-hand { opacity: 1; }
+.ob[data-act="drop"] .ob-folder { opacity: 1; transform: scale(0.95); transition: transform 130ms ease-out; }
+.ob[data-act="open"] .ob-folder { opacity: 1; transform: none; transition: transform 320ms var(--cf-ease-out); }
+.ob[data-act="open"] .ob-hand { transform: translate(26px, 30px); }
+.ob:is([data-act="open"], .over, :has(.ob-pick:hover)) .ob-folder .front { transform: skewX(-10deg) scaleY(0.84); }
+.ob:is([data-act="open"], .over, :has(.ob-pick:hover)) .ob-folder .sheet { transform: translateY(-9px); }
 .ob-drop { pointer-events: none; position: absolute; inset: 40px; border-radius: 28px; border: 2px dashed rgb(0 0 0 / 0.55); display: grid; place-items: end center; padding: 56px; color: #000; font-size: 18px; font-weight: 500;
   opacity: 0; transform: scale(0.97); transition: opacity 180ms ease, transform 180ms ease; }
-.ob[data-scene="6"] .ob-drop { opacity: 1; transform: none; transition: opacity 360ms ease 260ms, transform 500ms var(--cf-ease-out) 260ms; }
-.ob[data-scene="6"] .ob-folder { opacity: 1; transform: translateY(-22px); transition: transform 700ms var(--cf-ease-out) 200ms, opacity 200ms ease 200ms; }
+.ob[data-scene="6"] .ob-drop { opacity: 1; transform: none; transition: opacity 360ms ease 560ms, transform 500ms var(--cf-ease-out) 560ms; }
+.ob:is([data-act="carry"], [data-act="drop"]) .ob-drop { opacity: 1; transform: none; transition: opacity 260ms ease, transform 360ms var(--cf-ease-out); }
+.ob[data-scene="6"] .ob-folder { opacity: 1; transform: translateY(-22px); transition: transform 460ms var(--cf-ease-out), opacity 140ms ease; }
+.ob-pick { position: absolute; inset: 40px; border: 0; border-radius: 28px; background: none; cursor: pointer; visibility: hidden; }
+.ob[data-scene="6"] .ob-pick { visibility: visible; }   /* the folder is the biggest thing in sight: it can be clicked */
+.ob-pick:active { background: rgb(0 0 0 / 0.06); }
 .ob.over .ob-drop { background: rgb(0 0 0 / 0.1); border-style: solid; }
 
 /* the end: the stage leaves to the right and the app is already there, with its logo in the same place */
-.ob { transition: background 400ms ease; }
+.ob { transition: background 300ms ease 140ms; }   /* the words are gone before the app shows */
 .ob.leaving { background: transparent; pointer-events: none; }
-.ob.leaving :is(.ob-copy, .ob-hello) { opacity: 0; transition: opacity 200ms ease; }
-.ob.leaving :is(.ob-field, .ob-stage) { transform: translateX(60cqw); transition: transform 560ms var(--cf-ease-in-out); }
+.ob.leaving :is(.ob-copy, .ob-hello) { opacity: 0; transition: opacity 140ms ease; }
+.ob.leaving :is(.ob-field, .ob-stage) { transform: translateX(60cqw); transition: transform 620ms cubic-bezier(0.6, 0, 0.1, 1); }
 .ob[data-scene="0"].leaving .ob-logo { --brand-crate: var(--ui-foreground); --brand-freak: var(--freak-orange); }
 
 /* narrow: the stage above, the words below */
@@ -232,7 +271,7 @@
   .ob-text h2 { margin-bottom: 10px; font-size: 1.6rem; }
   .ob-text p { font-size: 1rem; margin-bottom: 8px; line-height: 1.45; }
   .ob-news { margin-top: 4px; }
-  .ob-dots button { width: 16px; }
+  .ob-dots { --dot: 16px; }
   .ob-nav { gap: 6px; }
   .ob .ob-next { padding-inline: 18px; }
 }
@@ -241,7 +280,10 @@
 @media (prefers-reduced-motion: reduce) {
   .ob, .ob *, .ob.leaving :is(.ob-field, .ob-stage) { transition-property: opacity, background, color, fill !important; transition-delay: 0ms !important; transition-duration: 200ms !important; }
   .ob :is(.ob-card, .ob-line, .ob-drop, .ob-names, .ob-count > *, .ob-found *, .ob-hello > *) { transform: none !important; }
+  .ob-text article, .ob-text article > * { transform: none !important; }
   .ob-text article > * { @starting-style { transform: none; } }
+  .ob.searching .ob-cover::after { animation: none; transform: none; opacity: 0.5; }
+  .ob-dots::after { transition: none !important; }
   .ob.leaving { opacity: 0; }
   .ob.leaving :is(.ob-field, .ob-stage) { transform: none; }
 }
