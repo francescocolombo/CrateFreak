@@ -72,7 +72,7 @@ made for React, so the app applies its rules, not its code.
 - **Motion** follows [Emil Kowalski's rules](https://github.com/emilkowalski/skills): first ask if it needs to move at
   all, and the more often something is seen, the less it moves. The record of the logo (`logo.js`) turns in two
   places only: at the top left while a search goes on in the background, and in the window that writes the files (the
-  introduction, `onboarding.js`, shows that same window). It
+  introduction, `onboarding.js`, shows the same record at the foot of its card). It
   turns at a constant speed and gets upright when the work is done; after an error a warning takes its place. Anything
   else that needs a sign of progress has a bar or a Lucide icon, such as the arrow of the Beatport window. With *Reduce
   motion* they fade instead of moving.

@@ -1,5 +1,6 @@
-// The first start: six scenes on one stage. A folder opens, one of its tracks is cleaned, completed and
-// written, then all of them go into folders. The same cards stay on stage from one scene to the next, so each step follows from the last.
+// The first start: six scenes on one stage. A folder is dropped and its tracks come out, one of them is cleaned
+// and completed, all are written, put in their folders, and go back into the folder that asks for yours. The same
+// cards stay on stage from one scene to the next, so each step follows from the last.
 //
 // Everything on stage is an example: nothing is read, searched or written. Movements are CSS transitions
 // between states (data-scene on the root and a few classes), so going on or back never waits for one to end.
@@ -16,6 +17,7 @@ const TRACKS = [
 ]
 const HERO = 2, ROW = 68, HEAD = 52
 const DIR = 36, SLOT = 42, INDENT = 20   // Organize: a folder, a track in it, how far in it sits
+const INSIDE = "translate(208px, 176px)"  // a row with its cover hidden behind the big folder
 /** Where folders and tracks go when organized by `field`: { dirs: [{ name, count, y }], y: [one for each track] } */
 function shelves(field) {
   const value = (t) => (field === "artist" && t.cleanArtist) || t[field]
@@ -85,7 +87,7 @@ export function startOnboarding(root, { brand, news, notation, drop, calm, choos
       <div class="ob-text" aria-live="polite"></div>
       <nav class="ob-nav" aria-label="${T("Introduction")}">
         <ui-button><button type="button" data-go="back" aria-label="${T("Back")}">${icon("arrow-up", "ob-back")}</button></ui-button>
-        <ol class="ob-dots">${SCENES.slice(1).map((s, i) => `<li><button type="button" data-step="${i + 1}" aria-label="${s.title}"></button></li>`).join("")}</ol>
+        <ol class="ob-dots" style="--step:0">${SCENES.slice(1).map((s, i) => `<li><button type="button" data-step="${i + 1}" aria-label="${s.title}"></button></li>`).join("")}</ol>
         <button type="button" class="ob-link" data-go="skip">${T("Skip")}</button>
         <ui-button><button type="button" data-variant="solid" data-go="next" class="ob-next"><span>${T("Continue")}</span><span>${T("Choose folder…")}</span></button></ui-button>
       </nav>
@@ -142,17 +144,18 @@ export function startOnboarding(root, { brand, news, notation, drop, calm, choos
         <div class="ob-writing" role="status"><span class="ob-disc"></span><b>${T("Writing the changes…")}</b><span class="ob-bar"><i></i></span></div>
       </div>
       <div class="ob-drop"><span>${T("Drop your folder here")}</span></div>
-      <svg class="ob-folder" viewBox="0 0 200 160" aria-hidden="true">
+      <div class="ob-folder" aria-hidden="true"><svg viewBox="0 0 200 160">
         <path class="back" d="M14 30a16 16 0 0 1 16-16h42c5 0 9 2 12 6l8 10h78a16 16 0 0 1 16 16v84a16 16 0 0 1-16 16H30a16 16 0 0 1-16-16Z"/>
         <path class="sheet" d="M34 40h132a8 8 0 0 1 8 8v60H26V48a8 8 0 0 1 8-8Z"/>
         <path class="front" d="M10 66a12 12 0 0 1 12-12h156a12 12 0 0 1 12 12l-6 66a16 16 0 0 1-16 14H32a16 16 0 0 1-16-14Z"/>
-      </svg>
+      </svg><svg class="ob-hand" viewBox="0 0 24 24"><path d="M5 2.5v16.2l4.3-4 2.7 6.2 2.9-1.2-2.7-6.1h5.9z"/></svg></div>
+      <button type="button" class="ob-pick" data-go="next" tabindex="-1" aria-hidden="true"></button>
     </div></div>`
 
   const $ = (s) => root.querySelector(s), $$ = (s) => [...root.querySelectorAll(s)]
   const stage = $(".ob-stage"), set = $(".ob-set"), rows = $$(".ob-row"), logoBox = $(".ob-logo")
   let scene = 0, timers = [], over = false, applied = false, by = "genre"
-  const disc = animateDisc($(".ob-disc"), 56, calm)
+  const disc = animateDisc($(".ob-disc"), 44, calm)
   const later = (ms, f) => timers.push(setTimeout(f, calm() ? Math.min(ms, 60) : ms))
   const stop = () => { timers.forEach(clearTimeout); timers = [] }
 
@@ -172,14 +175,21 @@ export function startOnboarding(root, { brand, news, notation, drop, calm, choos
   }
   const sized = new ResizeObserver(() => { root.classList.add("still"); fit(); placeLogo(); void root.offsetWidth; root.classList.remove("still") })
 
+  let settle = 0
   function placeRows() {
+    const inside = root.classList.contains("packed"), alone = scene === 2 || scene === 3, sorted = scene === ORGANIZE
+    const order = sorted ? SHELVES[by].y.map((y) => SHELVES[by].y.filter((o) => o < y).length) : rows.map((_, i) => i)
     rows.forEach((row, i) => {
-      const alone = scene === 2 || scene === 3
       const y = alone ? (i === HERO ? 0 : i < HERO ? i - 0.35 : i + 0.35) : i
-      row.style.transform = scene === ORGANIZE
-        ? `translate(${INDENT}px, ${SHELVES[by].y[i]}px)` : `translateY(${HEAD + ROW * y}px)`
-      row.classList.toggle("gone", (alone && i !== HERO) || scene === LAST)
+      const to = inside ? INSIDE : sorted ? `translate(${INDENT}px, ${SHELVES[by].y[i]}px)` : `translate(0px, ${HEAD + ROW * y}px)`
+      // on the way to a folder only the cover is seen: names crossing each other cannot be read
+      row.classList.toggle("moving", sorted && row.style.transform !== to)
+      row.style.setProperty("--d", order[i])
+      row.style.transform = to
+      row.classList.toggle("gone", alone && i !== HERO)
     })
+    clearTimeout(settle)
+    settle = setTimeout(() => rows.forEach((row) => row.classList.remove("moving")), 380)
     $$(".ob-dir").forEach((d) => d.classList.toggle("on", scene === ORGANIZE && d.dataset.by === by))
   }
 
@@ -190,35 +200,54 @@ export function startOnboarding(root, { brand, news, notation, drop, calm, choos
     rows.forEach((row, i) => {
       const n = fixes(i)
       row.querySelector(".badge").textContent = n
-      row.classList.toggle("clean", applied || !n)
+      row.classList.toggle("clean", row.classList.contains("done") || !n)
     })
   }
   function setApplied(on) {
     applied = on
     root.classList.toggle("applied", on)
+    rows.forEach((row) => { row.classList.toggle("done", on); row.classList.remove("busy") })
     count()
   }
+  // the focus moves with the scenes, its ring shows only to who is using the keyboard
+  const quiet = () => ({ preventScroll: true, focusVisible: document.documentElement.dataset.input === "keyboard" })
+  const act = (name) => { root.dataset.act = name }
 
+  // Each one starts from what the scene before left on stage
   const enter = {
     1(from) {
-      if (from) return rows.forEach((r) => r.classList.add("read"))
-      // the folder drops in, then hands its tracks to the list
-      root.classList.add("closed")
-      later(1350, () => root.classList.remove("closed"))
-      rows.forEach((r, i) => { r.classList.remove("read"); later(2050 + i * 110, () => r.classList.add("read")) })
+      if (from || calm()) return
+      // a hand drops the folder, the folder opens and its tracks come out into the list
+      root.classList.add("closed", "packed")
+      placeRows()
+      rows.forEach((row) => row.classList.remove("read"))
+      act("away")
+      later(520, () => act("carry"))
+      later(1330, () => act("drop"))
+      later(1460, () => act("open"))
+      later(1600, () => root.classList.remove("closed"))
+      later(1720, () => { root.classList.remove("packed"); placeRows() })
+      later(2060, () => act(""))
+      rows.forEach((row, i) => later(2420 + i * 90, () => row.classList.add("read")))
     },
-    2() {},
+    2(from) {
+      if (from > 2) return
+      // first the track as it is, then each field is crossed out and written well
+      root.classList.remove("cleaned")
+      later(900, () => root.classList.add("cleaned", "cleaning"))
+      later(1700, () => root.classList.remove("cleaning"))
+    },
     3() {
       const chips = $$(".ob-sources span")
       root.classList.remove("found")
       chips.forEach((c) => { c.className = "" })
-      later(700, () => { chips[0].className = "asked" })
-      later(1500, () => { chips[0].className = "none"; chips[1].className = "asked" })
-      later(2300, () => { chips[1].className = "yes"; root.classList.add("found") })
+      later(560, () => { chips[0].className = "asked"; root.classList.add("searching") })
+      later(1310, () => { chips[0].className = "none"; chips[1].className = "asked" })
+      later(2060, () => { chips[1].className = "yes"; root.classList.remove("searching"); root.classList.add("found") })
     },
     4() { setApplied(false) },
     5() { setApplied(true) },              // Organize reads what Apply has written
-    6() {},
+    6() { act("open"); later(420, () => act("")) },
   }
 
   function show(next) {
@@ -226,11 +255,15 @@ export function startOnboarding(root, { brand, news, notation, drop, calm, choos
     const from = scene
     stop()
     disc.spin(false, true)
-    root.classList.remove("closed", "writing")
-    if (next !== 4) setApplied(false)
+    root.classList.remove("closed", "writing", "searching", "cleaning")
+    act("")
+    if (next < 4) setApplied(false)
     rows.forEach((r) => r.classList.add("read"))
     scene = next
     root.dataset.scene = scene
+    root.style.setProperty("--way", next > from ? 1 : -1)
+    root.classList.toggle("packed", scene === LAST)
+    root.classList.add("cleaned")
     root.classList.toggle("found", scene > 3)
     root.classList.toggle("nodrop", !drop())
     placeLogo()
@@ -239,9 +272,10 @@ export function startOnboarding(root, { brand, news, notation, drop, calm, choos
     count()
     if (scene) speak(from)
     $$(".ob-dots button").forEach((b) => (+b.dataset.step === scene ? b.setAttribute("aria-current", "step") : b.removeAttribute("aria-current")))
+    $(".ob-dots").style.setProperty("--step", Math.max(0, scene - 1))
     guard()
-    if (!from || document.activeElement === document.body || document.activeElement?.closest("[inert]")) $(".ob-next").focus({ preventScroll: true })
-    if (!scene) $(".ob-hello [data-go=next]").focus({ preventScroll: true })
+    if (!from || document.activeElement === document.body || document.activeElement?.closest("[inert]")) $(".ob-next").focus(quiet())
+    if (!scene) $(".ob-hello [data-go=next]").focus(quiet())
   }
   // Only what is in sight can be reached with the keyboard
   function guard() {
@@ -251,6 +285,8 @@ export function startOnboarding(root, { brand, news, notation, drop, calm, choos
     $$(".ob-foot > div").forEach((d) => { d.inert = +d.dataset.for !== scene })
     $(".ob-undo").inert = !applied
     $(".ob-apply").inert = applied
+    // one main button at a time: while there is something to apply, it is Apply
+    $(".ob-next").dataset.variant = scene === 4 && !applied ? "outline" : "solid"
   }
   function speak(from) {
     const box = $(".ob-text"), old = box.querySelectorAll("article:not(.out)"), s = SCENES[scene]
@@ -273,24 +309,29 @@ export function startOnboarding(root, { brand, news, notation, drop, calm, choos
     stop()
     root.classList.add("writing")
     disc.spin(true)
-    later(1700, () => { disc.spin(false, true); setApplied(true) })
-    later(2500, () => { root.classList.remove("writing"); guard(); $("[data-go=undo]").focus({ preventScroll: true }) })
+    rows.forEach((row, i) => {
+      later(180 + i * 300, () => row.classList.add("busy"))
+      later(480 + i * 300, () => { row.classList.remove("busy"); row.classList.add("done"); count() })
+    })
+    later(1780, () => { disc.spin(false, true); setApplied(true) })
+    later(2420, () => { root.classList.remove("writing"); guard(); $("[data-go=undo]").focus(quiet()) })
   }
   function undo() {
     if (!applied || root.classList.contains("writing")) return
     setApplied(false)
     guard()
-    $("[data-go=apply]").focus({ preventScroll: true })
+    $("[data-go=apply]").focus(quiet())
   }
   function finish(folder) {
     if (over) return
     over = true
     brand.style.visibility = "hidden"
     stop()
+    clearTimeout(settle)
     placeLogo()
     root.classList.add("leaving")
     root.inert = true
-    setTimeout(() => { sized.disconnect(); brand.style.visibility = ""; root.replaceChildren(); root.hidden = true; done(folder) }, calm() ? 220 : 620)
+    setTimeout(() => { sized.disconnect(); brand.style.visibility = ""; root.replaceChildren(); root.hidden = true; done(folder) }, calm() ? 220 : 680)
   }
   async function next() {
     if (scene < LAST) return show(scene + 1)

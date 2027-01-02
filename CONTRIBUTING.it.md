@@ -71,7 +71,7 @@ fatto per React, quindi l'app ne applica le regole, non il codice.
 - **Il movimento** segue le [regole di Emil Kowalski](https://github.com/emilkowalski/skills): prima chiediti se deve
   proprio muoversi, e più spesso una cosa si vede, meno si muove. Il disco del logo (`logo.js`) gira solo in due
   punti: in alto a sinistra mentre una ricerca va avanti in secondo piano, e nella finestra che scrive i file (l'introduzione,
-  `onboarding.js`, mostra quella stessa finestra). Gira a
+  `onboarding.js`, mostra lo stesso disco in fondo alla sua scheda). Gira a
   velocità costante e si raddrizza a lavoro finito; dopo un errore lascia il posto a un avviso. Tutto il resto che deve
   mostrare un avanzamento ha una barra o un'icona Lucide, come la freccia della finestra di Beatport. Con *Riduci
   movimento* sfumano invece di muoversi.
